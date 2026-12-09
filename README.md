@@ -5,11 +5,20 @@
 正式名は **Rubyflam**、日本語名は **ルビ振らん**、GitHubリポジトリ名は `rubyflam`。将来のパッケージ名は `rubyflam` を候補とする（公開・確保は未実施）。
 
 ## 現在の状態
-Repository Bootstrap由来の初期仕様。実装・完全互換性・リリースは未受入。
+基礎解析コア（B1）。なろう・青空文庫の基本構文と原文保持を実装。特殊注記・相互変換・完全互換性・配布は未受入。
+
+```js
+import { parseNarou, parseAozora, restoreOriginal } from './src/index.js';
+const result = parseNarou('｜漢字《かんじ》');
+// result.segments[0].base === '漢字'
+// restoreOriginal(result) === '｜漢字《かんじ》'
+```
+
+Node 22以上で `npm test`。外部実行依存なし。実装契約・確認済み範囲は [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) 。
 
 ## 目標
 - 小説家になろう公式のルビ挙動（明示／省略／括弧／抑制／長さ・文字種・無効入力）をテストで検証し、互換性を保証する。
-- 青空文庫記法は既存OSS `aozora-wasm` を評価・再利用し、ルビ構造を共通の中間表現へ統合する。
+- 青空文庫記法を共通解析コアへ統合する。`aozora-wasm 0.5.0` は比較検証で公式記法との不一致と依存負担を確認し、必須実行依存には採用しない。
 - `japanese-orthography/runtime/transform-shared.js` など既存ルビコードを正本・回帰テストとして移植し、重複実装を残さない。
 - 入力の原文範囲・記法・読み・親文字を保全し、HTML等へのレンダリングと再シリアライズを分離する。
 - 単体ライブラリ受入後に、各既存リポのルビ処理を利用側アダプターへ段階的に置換する。
