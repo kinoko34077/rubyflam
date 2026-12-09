@@ -4,7 +4,9 @@ export function restoreOriginal(result) {
 }
 
 const spanEqual = (a,b) => a.start === b.start && a.end === b.end;
-const aozoraMarkup = value => /※［＃|［＃|〔[^〕]*〕/u.test(value);
+// A complete inner bracket pair is sufficient for the conservative
+// unresolved-markup diagnostic; do not rescan an unmatched prefix.
+const aozoraMarkup = value => /※［＃|［＃|〔[^〔〕]*〕/u.test(value);
 const diagnostic = (code,span) => ({code,span:{...span}});
 
 // Meaning comparison deliberately ignores explicit-vs-implicit notation
@@ -125,6 +127,7 @@ export function renderHtml(result) {
       continue;
     }
     let html=escapeHtml(unit.base);
+    const hasLeft=unit.marks.some(mark=>mark.side==="left");
     for(const s of unit.marks) {
       if(result.format==="aozora" && (aozoraMarkup(s.base)||aozoraMarkup(s.reading))) {
         diagnostics.push(diagnostic("render-unresolved-aozora-markup",s.span));
@@ -133,7 +136,7 @@ export function renderHtml(result) {
       // ruby-position inherits. When an opposite-side outer ruby encloses
       // a normal reading, pin that inner reading to the normal side.
       const side=s.side==="left"?' style="ruby-position:under"':
-        unit.marks.some(mark=>mark.side==="left")?' style="ruby-position:over"':"";
+        hasLeft?' style="ruby-position:over"':"";
       html="<ruby"+note+side+">"+html+"<rp>（</rp><rt>"+
         escapeHtml(s.reading)+"</rt><rp>）</rp></ruby>";
     }

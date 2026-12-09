@@ -7,6 +7,13 @@ const HAN = /\p{Script=Han}/u;
 const HIRA = /\p{Script=Hiragana}/u;
 const KATA = /\p{Script=Katakana}/u;
 const LATIN = /\p{Script=Latin}/u;
+// Aozora input manual §§4-1, 5, 6: three alphabets and embedded punctuation.
+const AOZORA_ALPHABET = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]/u;
+const AOZORA_WORD_PUNCTUATION = /[.,·・:;?!&'’．，：；？！＆-]/u;
+// A bounded raw accent range, not a glyph decoder. The official accent
+// table includes macron (_) and the range may cover a whole sentence.
+const ACCENT_BODY = /^[\p{Script=Latin}\p{Mark}\d '’\x60^~:,\/&._;?!-]+$/u;
+const ACCENT_MARK = /[a-z]['\x60^~:,&\/_]/i;
 const SPECIAL_HAN = new Set(["仝", "々", "〆", "〇", "ヶ"]);
 const LINE_BREAK = /[\r\n\u2028\u2029]/u;
 const NAROU_KANA = /^(?:\p{Script=Hiragana}|\p{Script=Katakana}|[\u30FC\u30FB])+$/u;
@@ -163,10 +170,11 @@ function parse(source, format, legacy = null) {
     if (aozora && c === "〔") {
       const a = readDelimited(source, i, "〔", "〕", true);
       const body = a.readingEnd === null ? "" : source.slice(next, a.readingEnd);
-      // Accent-decomposed Latin word: treat the complete notation as one
-      // lexical token. Do not interpret unrelated tortoise-shell brackets.
-      if (!a.nested && LATIN.test(body) && /^[\p{Script=Latin}\p{Mark}'\x60^~:,\/&.-]+$/u.test(body)) {
-        extendRun("latin", i);
+      // Preserve the complete accent range; never split its delimiters.
+      // A multiword range requires explicit ruby scope rather than guessing
+      // which enclosed word should be the parent.
+      if (!a.nested && ACCENT_BODY.test(body) && ACCENT_MARK.test(body)) {
+        extendRun(body.includes(" ") ? null : "alphabet", i);
         i = a.end;
         continue;
       }
@@ -305,7 +313,12 @@ function parse(source, format, legacy = null) {
       continue;
     }
     // Iterate by code point, but retain source indices in UTF-16 units.
-    extendRun(baseKind(c, runKind), i);
+    const alphabet = aozora && (
+      AOZORA_ALPHABET.test(c) ||
+      (runKind === "alphabet" && AOZORA_WORD_PUNCTUATION.test(c) &&
+        next < source.length && AOZORA_ALPHABET.test(charAt(source, next)))
+    );
+    extendRun(alphabet ? "alphabet" : baseKind(c, runKind), i);
     if (legacy && LOOSE_BOUNDARY.test(c)) looseStart=next;
     i = next;
   }

@@ -42,3 +42,9 @@ Node package self-referenceと長い不正入力の復元もテストする。�
 
 ### 同期classic scriptの生成
 `npm run build:classic` で同一ESM正本から `dist/rubyflam.classic.js` を決定的生成する。ブラウザのclassic scriptは同期で `globalThis.Rubyflam`、CommonJSラッパーでは `module.exports` を提供。生成物はソースから再現し、別の手編集パーサは持たない。Node VMと実Chromeで公開API・代表動作の一致を確認する。既存repoへのsource-lockとファイル配置は#2で決定する。npm registryへの公開や権利決定は行っていない。
+
+### D2b-1 欧文・アクセント範囲
+- 青空文庫入力編4-1/5/6（https://www.aozora.gr.jp/aozora-manual/index-input.html ）に基づき、暗黙親文字候補の欧文をラテン・ギリシア・キリールへ拡張し、欧文文字間の記号を親文字範囲に含める。空白・語頭語末記号を無条件に連結せず、複数語をまとめる際は明示縦線を用いる。
+- https://www.aozora.gr.jp/annotation/external_character.html と https://www.aozora.gr.jp/accent_separation.html に基づき、マクロン等の分解記号と空白を含む範囲を保全する。分解記号のある欧文の範囲候補として検出し、字形の復号・全組合せ検証は行わない。複数語の分解範囲へ暗黙ルビを推測で適用しない。通常の亀甲括弧の誤認を抑制する。未解決記法の出力診断は保守的なまま維持する。
+- 代表境界、公式モード分離、原文座標、変換拒否、10万文字の未閉鎖括弧を回帰化。測定ログは実行環境の参考値であり速度保証ではない。
+- なろうの公式未記載条件（文字数の実測単位、一部記号・抑制表示・不正構文）は未照合。過去の第三者報告を現行本家の実測と同一視しない。
