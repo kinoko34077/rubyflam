@@ -56,3 +56,6 @@ Node package self-referenceと長い不正入力の復元もテストする。�
 
 ### D2b-2b 旧実装の直接比較
 固定JO blobとRubyflamの同一入力比較（40入力×6 profile/設定、normalizer 40×3）を実施。初期parse差分35/240、normalizer差分18/120。旧JOの結合濁点・旧文字範囲、明示ルビの改行跨ぎ、既存縦線の正規化保持をlegacyだけに修正。比較後parse差分12/240、normalizer差分6/120は絵文字/補助平面漢字の旧破損を正さない限り一致しない意図的変更。比較用旧実装を恒久依存・複製せず、差を生じた入力の代表回帰だけを保持する。公式modeの改行・文字数条件は変更しない。これは代表条件の直接比較であって全consumerや本家の未記載条件の完全互換を意味しない。
+
+### MIT採用と配布境界（2026-12-09）
+所有者の明示指定によりRubyflamをMITとする。LICENSEが許諾文の正本。package metadataと生成classicの完全なライセンスバナーをこれに整合させる。JO由来コードの出典は従来の記録を保持し、JO/TAR全体や第三者の素材をMITに変更しない。TypeScriptは開発専用Apache-2.0、WASM等の実行依存はない。`npm run test:package` は隔離した一時ディレクトリでローカルnpm packと展開・利用側importを検証し、公開は行わない。npm publish禁止のprivate設定は維持。ライセンス選択は完了、技術的完全互換の判定とは分離する。
