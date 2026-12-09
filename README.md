@@ -16,7 +16,7 @@ const result = parseNarou('｜漢字《かんじ》');
 // renderHtml(result).html はHTML fragment
 ```
 
-Node 22以上で `npm test`。外部実行依存なし。実装契約・確認済み範囲は [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) 。
+Node 22以上で `npm test`。外部実行依存なし。`npm run build:classic` で同じ実装の同期classic scriptを生成可能。旧JO/TAR互換入口は [構文適合文書](docs/COMPATIBILITY.md) を参照。実装契約・確認済み範囲は [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) 。
 
 ## 目標
 - 小説家になろう公式のルビ挙動（明示／省略／括弧／抑制／長さ・文字種・無効入力）をテストで検証し、互換性を保証する。
