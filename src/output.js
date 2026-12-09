@@ -130,7 +130,10 @@ export function renderHtml(result) {
         diagnostics.push(diagnostic("render-unresolved-aozora-markup",s.span));
       }
       const note=s.type==="note"?' data-rubyflam-kind="note"':"";
-      const side=s.side==="left"?' style="ruby-position:under"':"";
+      // ruby-position inherits. When an opposite-side outer ruby encloses
+      // a normal reading, pin that inner reading to the normal side.
+      const side=s.side==="left"?' style="ruby-position:under"':
+        unit.marks.some(mark=>mark.side==="left")?' style="ruby-position:over"':"";
       html="<ruby"+note+side+">"+html+"<rp>（</rp><rt>"+
         escapeHtml(s.reading)+"</rt><rp>）</rp></ruby>";
     }
