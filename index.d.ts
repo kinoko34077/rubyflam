@@ -16,3 +16,10 @@ export type ParseResult = {
 export function parseNarou(source: string): ParseResult;
 export function parseAozora(source: string): ParseResult;
 export function restoreOriginal(result: ParseResult): string;
+
+export type OutputDiagnostic = {code: string; span: Span};
+export type ConversionResult = {
+  ok: boolean; format: "narou" | "aozora"; text: string; diagnostics: OutputDiagnostic[];
+};
+export function convertNotation(result: ParseResult, target: "narou" | "aozora"): ConversionResult;
+export function renderHtml(result: ParseResult): {html: string; diagnostics: OutputDiagnostic[]};
