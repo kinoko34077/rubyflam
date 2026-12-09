@@ -12,6 +12,15 @@ run("actual browser ESM entry, parse and conversion",()=>{
  assert(convertNotation(p,"aozora").ok,"conversion failed");
  return {userAgent:navigator.userAgent};
 });
+run("synchronous classic script matches ESM",()=>{
+ const classic=globalThis.Rubyflam;
+ assert(typeof classic?.parseRenderableRubySegments==="function","classic entry unavailable");
+ const source="😀漢字《かんじ》";
+ assert(JSON.stringify(classic.parseNarou(source))===JSON.stringify(parseNarou(source)),"classic/ESM mismatch");
+ const legacy=classic.parseRenderableRubySegments("かな交じり《かなまじり》",undefined,{allowLooseNarouImplicitBase:true});
+ assert(legacy[0]?.base==="かな交じり","legacy classic mismatch");
+ return {};
+});
 const both="青空文庫《あおぞらぶんこ》［＃「青空文庫」の左に「aozora」のルビ］";
 function geometry(mode){
  target.style.writingMode=mode;

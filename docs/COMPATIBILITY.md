@@ -18,7 +18,7 @@ parseNarou/parseAozora は同期、入力はJS文字列。原文の非重複・�
 | 青空文庫 | 全角縦線、単一文字種、特殊漢字、欧文、複数ルビ、10字超 | 基本fixtureを実装 |
 | 共通 | 原文保持、絵文字、補助平面漢字、不閉記号 | 回帰fixtureを実装 |
 | 青空文庫外字・アクセント・左右ルビ・ルビ状注記 | 公式注記一覧 | 外字・アクセント、左ルビ参照型/開始終了型、ルビ状注記を追加。複合範囲は後続照合 |
-| JO拡張 | 任意区切り・緩い暗黙範囲・上限設定 | 実consumer移行で必要な契約を限定して実装 |
+| JO拡張 | 任意区切り・緩い暗黙範囲・上限設定 | 同一コアの別legacy入口・代表回帰。実consumerの変更は#2 |
 | 未記載境界 | なろうの記号例外・字数単位・縦線抑制の表示・改行/重複記号・不正構文 | 本家未実測。現段階の方針をfixture化し、完全互換とは称さない |
 | 出力 | 相互変換・HTML | 通常ルビの正規化/相互変換・原文復元・HTML fragmentを実装。対象外は診断 |
 
@@ -35,3 +35,10 @@ parseNarou/parseAozora は同期、入力はJS文字列。原文の非重複・�
 `renderHtml(result)` はエスケープ済みHTML fragmentと診断を返す。左右ルビは親文字を重複させず、反対側はCSS ruby-position:underの入れ子。ルビ状注記はdata属性で識別。非ルビ注記・未解析記法は文字として保持。青空文庫外字やアクセント分解の字形は未解決のまま表示し診断する。全文組版は対象外。実ブラウザの水平/縦書き位置、DOM安全性、公開ESM入口を `npm run test:browser` で検証する。左右ルビのCSS継承による同側配置を防ぐため、反対側の入れ子に通常側ルビがある場合は `ruby-position:over` を明示する。
 
 Node package self-referenceと長い不正入力の復元もテストする。ブラウザ検証はChromeの実際のDOM/計算済みスタイル/矩形を確認する代表テストであり、全ブラウザや本家表示との完全互換を保証しない。
+
+### JO/TAR互換入口（公式モードから分離）
+`parseLegacyRuby(source, markers?, options?)` は同じ原文・範囲契約。旧 `parseRubySegments` / `parseRenderableRubySegments` は旧構造 `{type,text,base,ruby}` を返す薄い投影であり、公式モードの上限・丸括弧自動判定は適用しない。必要な任意区切り、上限（未指定/非正値は旧仕様に従い無制限）、厳密な漢字末尾優先・明示的loose選択を実装。標準《》優先で、別ページ区切りは未認識textだけを処理。旧 `normalizeNarouRubyText` は互換入口の結果から暗黙ルビの始点を明示化する。旧textは縦線を含まない設計のため、新規利用には原文を保持する `parseLegacyRuby` を優先する。
+根拠: JO `runtime/transform-shared.js` blob `24518621cb7816f8daee6bc67911a14bed74cac6`、TAR `tools/verify_runtime.js` blob `5a7737964cc94afb4a955bb62ae4e6923a9b4fcb` の `verifyRubySharedBehavior`、TAR content.js、JO transform-engine.js/orthography-resolver.jsの実呼出。URL/domain・enabled/hiddenの設定解決は利用側責務。旧Unicode破損を再現しない。未定義の不正構文・改行をまたぐ旧認識・既存consumer全体回帰は別途照合。
+
+### 同期classic scriptの生成
+`npm run build:classic` で同一ESM正本から `dist/rubyflam.classic.js` を決定的生成する。ブラウザのclassic scriptは同期で `globalThis.Rubyflam`、CommonJSラッパーでは `module.exports` を提供。生成物はソースから再現し、別の手編集パーサは持たない。Node VMと実Chromeで公開API・代表動作の一致を確認する。既存repoへのsource-lockとファイル配置は#2で決定する。npm registryへの公開や権利決定は行っていない。

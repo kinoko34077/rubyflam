@@ -8,6 +8,7 @@ const exec=promisify(execFile);
 const allowed=new Map([
  ["/",["../tools/browser-fixture.html","text/html; charset=utf-8"]],
  ["/tools/browser-fixture.js",["../tools/browser-fixture.js","text/javascript; charset=utf-8"]],
+ ["/dist/rubyflam.classic.js",["../dist/rubyflam.classic.js","text/javascript; charset=utf-8"]],
  ["/src/index.js",["../src/index.js","text/javascript; charset=utf-8"]],
  ["/src/output.js",["../src/output.js","text/javascript; charset=utf-8"]]
 ]);
