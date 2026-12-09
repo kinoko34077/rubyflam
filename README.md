@@ -47,3 +47,5 @@ Node 22以上で `npm test`。外部実行依存なし。`npm run build:classic`
 
 ## 簡易確認ページ
 `npm run build:playground` で `dist/rubyflam-check.html` を生成し、ブラウザで開く。単一HTMLで通信・インストール不要（生成にはNode 22以上が必要）。手入力、3解析モード、縦横書き、変換・警告・解析データを確認できる。入力は送信・保存しない。本家完全互換の証明や公開サイトではない。
+
+ルビの位置は `renderHtml(result, {rubyOffsetPx: -2})` で補正できる。CSS px単位、0はブラウザ標準、負は親文字側、正は外側。横書きと縦書き（vertical-rl）・左右ルビで共通。確認ページの距離入力から試せる。

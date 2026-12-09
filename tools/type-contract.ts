@@ -39,3 +39,8 @@ parseNarou("字",{maxBaseLength:24});
 DEFAULT_RUBY_MARKERS.open="(";
 // @ts-expect-error format-specific parse result is not a different mode
 const wrong: ParseResult<"narou">=a;
+
+// Rendering-only option; existing invocation remains valid.
+renderHtml(n,{rubyOffsetPx:-2.5});
+// @ts-expect-error offset is a numeric CSS-pixel value
+renderHtml(n,{rubyOffsetPx:"2px"});

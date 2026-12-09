@@ -118,8 +118,15 @@ function displayUnits(result,diagnostics) {
 // User-controlled source can only appear as escaped text, never as markup.
 // The left reading is nested on the opposite CSS ruby side; no full Aozora
 // layout or gaiji glyph lookup is implied.
-export function renderHtml(result) {
+export function renderHtml(result, options = {}) {
   const diagnostics=[...result.diagnostics];
+  // CSS pixels relative to the browser's normal ruby placement.
+  // Negative values bring the reading inward; zero preserves the old HTML.
+  const requested=options?.rubyOffsetPx;
+  const offset=Number.isFinite(requested)?requested:0;
+  if(requested!==undefined && !Number.isFinite(requested)) {
+    diagnostics.push(diagnostic("invalid-ruby-offset",{start:0,end:result.source.length}));
+  }
   const chunks=[];
   for(const unit of displayUnits(result,diagnostics)) {
     if(unit.kind==="text") {
@@ -137,7 +144,9 @@ export function renderHtml(result) {
       // a normal reading, pin that inner reading to the normal side.
       const side=s.side==="left"?' style="ruby-position:under"':
         hasLeft?' style="ruby-position:over"':"";
-      html="<ruby"+note+side+">"+html+"<rp>（</rp><rt>"+
+      const displacement=offset===0?"":' style="position:relative;'+
+        (s.side==="left"?"inset-block-start:":"inset-block-end:")+offset+'px"';
+      html="<ruby"+note+side+">"+html+"<rp>（</rp><rt"+displacement+">"+
         escapeHtml(s.reading)+"</rt><rp>）</rp></ruby>";
     }
     chunks.push(html);

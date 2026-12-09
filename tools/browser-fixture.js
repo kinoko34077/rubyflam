@@ -45,6 +45,32 @@ function geometry(mode){
 }
 run("horizontal opposite-side geometry",()=>geometry("horizontal-tb"));
 run("vertical-rl opposite-side geometry",()=>geometry("vertical-rl"));
+run("signed offset geometry, same px on both sides and writing modes",()=>{
+ const p=parseAozora(both);
+ const observations=[];
+ for(const mode of ["horizontal-tb","vertical-rl"]){
+  target.style.writingMode=mode;
+  function measure(offset){
+   target.innerHTML=renderHtml(p,{rubyOffsetPx:offset}).html;
+   const inner=target.querySelector("ruby ruby"),outer=inner.parentElement;
+   const range=document.createRange();range.selectNode(inner.firstChild);
+   const base=range.getBoundingClientRect();
+   const a=inner.querySelector(":scope > rt").getBoundingClientRect();
+   const b=outer.querySelector(":scope > rt").getBoundingClientRect();
+   return {base:base.toJSON(),right:mode==="horizontal-tb"?base.top-a.top:a.left-base.left,
+    left:mode==="horizontal-tb"?b.top-base.top:base.left-b.left};
+  }
+  const normal=measure(0);
+  for(const offset of [-3.5,5]){
+   const moved=measure(offset);
+   assert(Math.abs(moved.right-normal.right-offset)<0.1,"normal side displacement "+mode);
+   assert(Math.abs(moved.left-normal.left-offset)<0.1,"opposite side displacement "+mode);
+   assert(JSON.stringify(moved.base)===JSON.stringify(normal.base),"base moved "+mode);
+   observations.push({mode,offset,right:moved.right-normal.right,left:moved.left-normal.left});
+  }
+ }
+ return observations;
+});
 run("HTML input stays escaped in the actual DOM",()=>{
  target.style.writingMode="horizontal-tb";
  target.innerHTML=renderHtml(parseAozora("<img src=x onerror=bad()>｜<b>&《<img src=x onerror=bad()>》")).html;

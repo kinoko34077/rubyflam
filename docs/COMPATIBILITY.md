@@ -59,3 +59,6 @@ Node package self-referenceと長い不正入力の復元もテストする。�
 
 ### MIT採用と配布境界（2026-12-09）
 所有者の明示指定によりRubyflamをMITとする。LICENSEが許諾文の正本。package metadataと生成classicの完全なライセンスバナーをこれに整合させる。JO由来コードの出典は従来の記録を保持し、JO/TAR全体や第三者の素材をMITに変更しない。TypeScriptは開発専用Apache-2.0、WASM等の実行依存はない。`npm run test:package` は隔離した一時ディレクトリでローカルnpm packと展開・利用側importを検証し、公開は行わない。npm publish禁止のprivate設定は維持。ライセンス選択は完了、技術的完全互換の判定とは分離する。
+
+### ルビ距離補正（#16）
+`renderHtml(result, {rubyOffsetPx?: number})` の描画専用任意指定。0・省略は旧HTMLと同一。有限の数値をCSS pxで標準位置に対して外向き正/内向き負に移動（小数可）。横書き horizontal-tb、縦書き vertical-rl の両側/注記で同一値。ネイティブruby/rtと論理方向insetを使用し、親文字の位置や解析データを変更しない。字形のインク境界間の絶対距離ではなく、行間の予約も増やさないため、大きな値は他の行や親文字との重なり得る。vertical-lrやSafariの座標は今回未検証。非有限/非数値は0に縮退し `invalid-ruby-offset` 診断。入力値をCSS文字列として受理しない。確認ページの初期値は暫定-2px、API既定値は0。実行依存追加なし。
