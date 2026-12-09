@@ -16,6 +16,9 @@ const ACCENT_BODY = /^[\p{Script=Latin}\p{Mark}\d '’\x60^~:,\/&._;?!-]+$/u;
 const ACCENT_MARK = /[a-z]['\x60^~:,&\/_]/i;
 const SPECIAL_HAN = new Set(["仝", "々", "〆", "〇", "ヶ"]);
 const LINE_BREAK = /[\r\n\u2028\u2029]/u;
+// Exact legacy JO block ranges, including combining dakuten. Keep these
+// separate from the official Narou profile's provisional character rules.
+const LEGACY_KANA = /^[\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff\uff66-\uff9d]+$/u;
 const NAROU_KANA = /^(?:\p{Script=Hiragana}|\p{Script=Katakana}|[\u30FC\u30FB])+$/u;
 const span = (start, end) => ({ start, end });
 // Legacy JO's explicitly requested loose parent boundary. Official modes
@@ -87,7 +90,7 @@ function readDelimited(source, at, open, close, aozora = false, legacy = false) 
   let i = at + open.length;
   while (i < source.length) {
     const c = charAt(source, i);
-    if (LINE_BREAK.test(c)) break;
+    if (!legacy && LINE_BREAK.test(c)) break;
     if (aozora && source.startsWith("［＃", i)) {
       const a = readAnnotation(source, i);
       i = a.end;
@@ -174,7 +177,12 @@ function parse(source, format, legacy = null) {
     const next = i + c.length;
     if (LINE_BREAK.test(c)) {
       referenceFloor=next;
-      reset(next);
+      if(legacy){
+        // Legacy explicit scopes can cross a newline; implicit ones cannot.
+        runStart=next;
+        runKind=null;
+        looseStart=next;
+      }else reset(next);
       i = next;
       continue;
     }
@@ -321,7 +329,16 @@ function parse(source, format, legacy = null) {
       const reading = source.slice(readingStart, part.readingEnd);
       // JO accepts a strict implicit range first, then its optional loose
       // range. An unusable explicit range can fall back to an implicit one.
-      if (legacy && hasBar && !pairFits(source.slice(explicit+1,start),reading)) hasBar=false;
+      if (legacy && hasBar && !pairFits(source.slice(explicit+1,start),reading)) {
+        // The old normalizer never inserts a second bar in an already
+        // explicit candidate, even when the pair is too long.
+        if(legacy.normalizeOnly){
+          i=part.end;
+          reset(i);
+          continue;
+        }
+        hasBar=false;
+      }
       let baseStart = hasBar ? explicit + 1 : runStart;
       let implicitKindOK = aozora ? runKind !== null : runKind === "han";
       if (legacy && !hasBar && legacy.allowLooseImplicitBase === true &&
@@ -332,7 +349,7 @@ function parse(source, format, legacy = null) {
       const rawStart = hasBar ? explicit : baseStart;
       const base = source.slice(baseStart, start);
       const validBase = hasBar || implicitKindOK;
-      const validReading = aozora || hasBar || NAROU_KANA.test(legacy ? reading.trim() : reading);
+      const validReading = aozora || hasBar || (legacy ? LEGACY_KANA.test(reading.trim()) : NAROU_KANA.test(reading));
       const withinLimit = pairFits(base, reading);
       // Narou's help warns about these characters but does not specify all
       // acceptance cases. Do not silently truncate or claim exact parity.
@@ -395,7 +412,7 @@ export function parseRubySegments(value, markers=DEFAULT_RUBY_MARKERS, options={
 }
 
 export function normalizeNarouRubyText(value,options={}) {
-  const result=parseLegacyRuby(value,DEFAULT_RUBY_MARKERS,options);
+  const result=parse(String(value ?? ""), "legacy", {...options,markers:DEFAULT_RUBY_MARKERS,normalizeOnly:true});
   return result.segments.map(s => s.type==="ruby" && s.notation==="implicit" ? "｜"+s.raw : s.raw).join("");
 }
 
