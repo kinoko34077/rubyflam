@@ -1,20 +1,22 @@
 export type Span = { start: number; end: number };
 export type TextSegment = { type: "text"; span: Span; raw: string };
-export type MarkedSegment = {
-  type: "ruby" | "note"; span: Span; raw: string;
+type MarkedFields = {
+  span: Span; raw: string;
   baseSpan: Span; readingSpan: Span; base: string; reading: string;
   side: "default" | "left";
   notation: "explicit" | "implicit" | "parentheses" | "annotation-reference" | "annotation-range";
 };
-export type RubySegment = MarkedSegment & {type: "ruby"};
-export type NoteSegment = MarkedSegment & {type: "note"};
-export type ParseResult = {
-  source: string; format: "narou" | "aozora" | "legacy";
+export type RubySegment = MarkedFields & {type: "ruby"};
+export type NoteSegment = MarkedFields & {type: "note"};
+export type MarkedSegment = RubySegment | NoteSegment;
+export type ParseFormat = "narou" | "aozora" | "legacy";
+export type ParseResult<F extends ParseFormat = ParseFormat> = {
+  source: string; format: F;
   segments: (TextSegment | MarkedSegment)[];
   diagnostics: { code: string; span: Span }[];
 };
-export function parseNarou(source: string): ParseResult;
-export function parseAozora(source: string): ParseResult;
+export function parseNarou(source: string): ParseResult<"narou">;
+export function parseAozora(source: string): ParseResult<"aozora">;
 export function restoreOriginal(result: ParseResult): string;
 
 export type OutputDiagnostic = {code: string; span: Span};
@@ -28,7 +30,7 @@ export type RubyMarkers = {open: string; close: string};
 export type LegacyOptions = {maxBaseLength?: number; maxRubyLength?: number; allowLooseImplicitBase?: boolean; allowLooseNarouImplicitBase?: boolean; allowLoosePageImplicitBase?: boolean};
 export type LegacySegment = {type:"text";text:string} | {type:"ruby";text:string;base:string;ruby:string};
 export const DEFAULT_RUBY_MARKERS: Readonly<RubyMarkers>;
-export function parseLegacyRuby(source: string,markers?: Partial<RubyMarkers>,options?: LegacyOptions): ParseResult;
+export function parseLegacyRuby(source: string,markers?: Partial<RubyMarkers>,options?: LegacyOptions): ParseResult<"legacy">;
 export function parseRubySegments(source: string,markers?: Partial<RubyMarkers>,options?: LegacyOptions): LegacySegment[];
 export function parseRenderableRubySegments(source: string,markers?: Partial<RubyMarkers>,options?: LegacyOptions): LegacySegment[];
 export function normalizeNarouRubyText(source: string,options?: LegacyOptions): string;

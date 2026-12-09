@@ -38,6 +38,28 @@ function baseKind(c, previous) {
   return null;
 }
 
+// Gaiji syntax describes both ideographs and non-ideographic symbols.
+// Classify only documented labels and explicit valid Unicode scalars;
+// never derive a glyph from a descriptive name or a JIS number alone.
+function gaijiKind(raw, previous) {
+  const body=raw.slice(3,-1);
+  const unicode=/(?:^|、)\s*U\+([0-9A-Fa-f]{4,6})(?=\s*(?:、|$))/u.exec(body);
+  if(unicode){
+    const cp=Number.parseInt(unicode[1],16);
+    if(cp<=0x10ffff && !(cp>=0xd800 && cp<=0xdfff)){
+      const c=String.fromCodePoint(cp);
+      return {kind:AOZORA_ALPHABET.test(c)?"alphabet":baseKind(c,previous),known:true};
+    }
+    return {kind:null,known:false};
+  }
+  if(/(?:^|、)\s*第[34３４]水準/u.test(body) || /^「[^」]*(?:へん|つくり|＋)[^」]*」/u.test(body)) return {kind:"han",known:true};
+  if(/^二の字点(?:、|$)/u.test(body)) return {kind:"han",known:true};
+  if(/^ギリシア小文字ファイナルSIGMA(?:、|$)/u.test(body)) return {kind:"alphabet",known:true};
+  if(/^コト(?:、|$)/u.test(body)) return {kind:"katakana",known:true};
+  if(/^(?:感嘆符|疑問符|ローマ数字)/u.test(body)) return {kind:null,known:true};
+  return {kind:null,known:false};
+}
+
 // Aozora annotations can contain further gaiji annotations. Treat their
 // balanced source ranges as indivisible without resolving glyph images.
 function readAnnotation(source, at) {
@@ -122,6 +144,7 @@ function parse(source, format, legacy = null) {
   let looseStart = 0;
   let explicit = null;
   let opening = null;
+  let referenceFloor = 0;
   const emitText = end => {
     if (cursor < end) segments.push({type: "text", span: span(cursor, end), raw: source.slice(cursor, end)});
   };
@@ -150,6 +173,7 @@ function parse(source, format, legacy = null) {
     const c = charAt(source, i);
     const next = i + c.length;
     if (LINE_BREAK.test(c)) {
+      referenceFloor=next;
       reset(next);
       i = next;
       continue;
@@ -157,9 +181,9 @@ function parse(source, format, legacy = null) {
     if (aozora && source.startsWith("※［＃", i)) {
       const a = readAnnotation(source, i + 1);
       if (a.closed) {
-        // The official gaiji-in-kanji-word rule treats the annotation as a
-        // base token. Keep the original spelling, not a guessed Unicode glyph.
-        extendRun("han", i);
+        const g=gaijiKind(source.slice(i,a.end),runKind);
+        extendRun(g.kind,i);
+        if(!g.known) note("unclassified-gaiji",i,a.end);
       } else {
         note("unclosed-gaiji", i, a.end);
         reset(a.end);
@@ -185,6 +209,7 @@ function parse(source, format, legacy = null) {
       const a = readAnnotation(source, i);
       if (!a.closed) {
         note("unclosed-annotation", i, a.end);
+        if(opening) opening.invalid=true;
       } else {
         const raw = source.slice(i, a.end);
         const start = /^［＃(左に)?(ルビ|注記)付き］$/u.exec(raw);
@@ -193,21 +218,27 @@ function parse(source, format, legacy = null) {
         if (start && (start[1] || start[2] === "注記")) {
           if (opening) {
             note("nested-annotation-range", opening.start, a.end);
-            opening = null;
+            opening.depth++;
+            opening.invalid=true;
           } else {
-            opening = {start: i, end: a.end, kind: start[2], side: start[1] ? "left" : "default"};
+            opening = {start: i, end: a.end, kind: start[2], side: start[1] ? "left" : "default",depth:1,invalid:false};
           }
         } else if (end && (end[1] || end[3] === "注記")) {
           const side = end[1] ? "left" : "default";
-          if (opening && opening.kind === end[3] && opening.side === side &&
+          const nestedClose=opening && opening.depth>1;
+          if(nestedClose){
+            opening.depth--;
+          } else if (opening && !opening.invalid && opening.kind === end[3] && opening.side === side &&
               cursor <= opening.start && opening.end < i) {
             const [r0, r1] = end.indices[2];
             emitMarked(end[3] === "ルビ" ? "ruby" : "note",
               opening.start, a.end, opening.end, i, i + r0, i + r1, side, "annotation-range");
           } else {
-            note("unmatched-annotation-range", opening?.start ?? i, a.end);
+            const code=opening && (opening.invalid || cursor>opening.start) ?
+              "overlapping-annotation-range" : "unmatched-annotation-range";
+            note(code, opening?.start ?? i, a.end);
           }
-          opening = null;
+          if(!nestedClose) opening=null;
         } else if (backward && (backward[2] === "の左に" || backward[4] === "注記")) {
           const target = backward[1];
           const side = backward[2] === "の左に" ? "left" : "default";
@@ -217,7 +248,7 @@ function parse(source, format, legacy = null) {
           let base = null;
           if (previous?.type !== "text" && previous?.span.end === i && previous.base === target) {
             base = previous.baseSpan;
-          } else if (i - target.length >= cursor && source.slice(i - target.length, i) === target) {
+          } else if (i - target.length >= Math.max(cursor,referenceFloor) && source.slice(i - target.length, i) === target) {
             base = span(i - target.length, i);
           }
           if (base) {
@@ -227,8 +258,14 @@ function parse(source, format, legacy = null) {
           } else {
             note("unmatched-annotation-base", i, a.end);
           }
+        } else if(opening) {
+          // Unknown layout directives inside a range are not literal parent
+          // characters. Keep their raw source instead of inventing layout.
+          opening.invalid=true;
+          note("unsupported-annotation-in-range",i,a.end);
         }
       }
+      referenceFloor=a.end;
       i = a.end;
       reset(i);
       continue;
