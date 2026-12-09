@@ -49,7 +49,10 @@ test("Aozora Unicode gaiji classification uses scalar, not guessed glyph",()=>{
   assert.equal(marked(checked("漢"+invalid+"《よみ》")).length,0);
 });
 test("Aozora references never attach to text inside an opaque directive",()=>{
-  const r=checked("漢字［＃見出し］［＃「］」の左に「よみ」のルビ］");
+  // The nested directive is balanced, so this reaches the reference resolver.
+  // A lone quoted closing bracket is instead rejected as malformed syntax.
+  const r=checked("漢字［＃見出し］［＃「［＃見出し］」の左に「よみ」のルビ］");
+  assert.equal(marked(checked("漢字［＃見出し］［＃「］」の左に「よみ」のルビ］")).length,0);
   assert.equal(marked(r).length,0);
   assert.ok(r.diagnostics.some(d=>d.code==="unmatched-annotation-base"));
 });
