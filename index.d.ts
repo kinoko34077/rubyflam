@@ -1,13 +1,16 @@
 export type Span = { start: number; end: number };
 export type TextSegment = { type: "text"; span: Span; raw: string };
-export type RubySegment = {
-  type: "ruby"; span: Span; raw: string;
+export type MarkedSegment = {
+  type: "ruby" | "note"; span: Span; raw: string;
   baseSpan: Span; readingSpan: Span; base: string; reading: string;
-  side: "default"; notation: "explicit" | "implicit" | "parentheses";
+  side: "default" | "left";
+  notation: "explicit" | "implicit" | "parentheses" | "annotation-reference" | "annotation-range";
 };
+export type RubySegment = MarkedSegment & {type: "ruby"};
+export type NoteSegment = MarkedSegment & {type: "note"};
 export type ParseResult = {
   source: string; format: "narou" | "aozora";
-  segments: (TextSegment | RubySegment)[];
+  segments: (TextSegment | MarkedSegment)[];
   diagnostics: { code: string; span: Span }[];
 };
 export function parseNarou(source: string): ParseResult;
