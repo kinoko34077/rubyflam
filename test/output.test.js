@@ -76,3 +76,28 @@ test("HTML and canonical conversion do not change original parse result",()=>{
  assert.equal(restoreOriginal(r),s);
 });
 test("invalid target",()=>assert.throws(()=>convertNotation(N("字"),"html"),TypeError));
+
+test("HTML ruby offset preserves zero and supports signed finite values",()=>{
+ const p=N("漢字《かんじ》"),before=JSON.stringify(p);
+ assert.deepEqual(renderHtml(p,{rubyOffsetPx:0}),renderHtml(p));
+ for(const n of [-3.5,5]){
+  const out=renderHtml(p,{rubyOffsetPx:n});
+  assert.ok(out.html.includes('<rt style="position:relative;inset-block-end:'+n+'px">かんじ</rt>'));
+  assert.equal(JSON.stringify(p),before);
+ }
+});
+test("HTML ruby offset moves opposite-side notes in their own outward direction",()=>{
+ const p=A("漢字《かんじ》［＃「漢字」の左に「ママ」の注記］");
+ const html=renderHtml(p,{rubyOffsetPx:-2}).html;
+ assert.ok(html.includes('inset-block-end:-2px'));
+ assert.ok(html.includes('inset-block-start:-2px'));
+ assert.ok(html.includes('data-rubyflam-kind="note"'));
+});
+test("Invalid offset does not inject styles or discard output",()=>{
+ const p=N("漢字《かんじ》");
+ for(const n of [NaN,Infinity,-Infinity,null,"1; color:red",{},true]){
+  const out=renderHtml(p,{rubyOffsetPx:n});
+  assert.equal(out.html,renderHtml(p).html);
+  assert.ok(out.diagnostics.some(d=>d.code==="invalid-ruby-offset"));
+ }
+});

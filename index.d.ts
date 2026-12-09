@@ -24,7 +24,9 @@ export type ConversionResult = {
   ok: boolean; format: "narou" | "aozora" | "legacy"; text: string; diagnostics: OutputDiagnostic[];
 };
 export function convertNotation(result: ParseResult, target: "narou" | "aozora"): ConversionResult;
-export function renderHtml(result: ParseResult): {html: string; diagnostics: OutputDiagnostic[]};
+/** Signed CSS-pixel displacement from native ruby placement. */
+export type RenderHtmlOptions = {rubyOffsetPx?: number};
+export function renderHtml(result: ParseResult, options?: RenderHtmlOptions): {html: string; diagnostics: OutputDiagnostic[]};
 
 export type RubyMarkers = {open: string; close: string};
 export type LegacyOptions = {maxBaseLength?: number; maxRubyLength?: number; allowLooseImplicitBase?: boolean; allowLooseNarouImplicitBase?: boolean; allowLoosePageImplicitBase?: boolean};

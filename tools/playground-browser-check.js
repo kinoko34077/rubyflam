@@ -7,6 +7,12 @@
   assert(get("preview").querySelector("rt")?.textContent==="かんじ","初期表示");
   input("source","｜山田《やまだ》");
   assert(get("preview").querySelector("rt")?.textContent==="やまだ","入力反映");
+  assert(get("offset").value==="-2","初期距離");
+  const rt=()=>get("preview").querySelector("rt");
+  const distance=()=>rt().getBoundingClientRect().top-get("preview").querySelector("ruby").getBoundingClientRect().top;
+  input("offset","0");const normal=distance();
+  input("offset","-3.5");assert(Math.abs(distance()-normal-3.5)<0.1,"距離補正の反映");
+  assert(get("source").value==="｜山田《やまだ》","距離調整で入力が変わらない");
   assert(get("aozora").value==="｜山田《やまだ》","変換");
   assert(get("original").textContent==="｜山田《やまだ》","原文");
   input("mode","aozora","change");get("example").click();
