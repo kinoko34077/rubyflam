@@ -5,7 +5,7 @@
 正式名は **Rubyflam**、日本語名は **ルビ振らん**、GitHubリポジトリ名は `rubyflam`。将来のパッケージ名は `rubyflam` を候補とする（公開・確保は未実施）。
 
 ## 現在の状態
-解析・出力コア（C）。両形式の基本ルビ、青空文庫の特殊注記、原文復元、非破壊の記法変換、HTML fragment出力を実装。複雑な注記・本家完全互換・実ブラウザ・配布は未受入。
+両形式の基本ルビ、青空文庫の特殊注記、原文復元、非破壊の記法変換、HTML fragment出力、旧JO/TAR互換入口を実装。Node・TypeScript・実Chromeの代表検証済み。本家未記載挙動・一部外字/複合注記の完全互換・既存consumer移行・npm公開は未受入。
 
 ```js
 import { parseNarou, parseAozora, restoreOriginal, convertNotation, renderHtml } from './src/index.js';
@@ -34,10 +34,13 @@ Node 22以上で `npm test`。外部実行依存なし。`npm run build:classic`
 ## 境界
 - 本リポはルビ記法の解析・構造化・描画用データ変換を所有する。漢字の読み自動生成、辞書・語義解決、歴史的表記変換は対象外。
 - 本リポの仕様・ライブラリが正式受入されるまで、既存利用リポの既存コードは変更しない。
-- 公開リポジトリであることと、ライセンス選択・パッケージ公開・リリースは別の決定。第三者著作権・NOTICEを検証してから配布する。
+- MITライセンスで公開ソースを提供する。npm公開・リリースは別の決定。第三者由来の素材に適用される権利を上書きしない。
 
 ## 創設と命名の履歴
 - [devflow #1046](https://github.com/kinoko34077/devflow/issues/1046) により `japanese-ruby-parser` という仮名で公開リポを作成。
 - 2026-11-17 JSTに同一リポを **Rubyflam（ルビ振らん）** / `kinoko34077/rubyflam` に改名。コミット・Issue履歴は継承。
 - 名称確定と開発経緯・実装受入: [Rubyflam #1](https://github.com/kinoko34077/rubyflam/issues/1)。後続リポ統合: [#2](https://github.com/kinoko34077/rubyflam/issues/2)。現行 [devflow Control #1048](https://github.com/kinoko34077/devflow/issues/1048)。
 - `.github/repository-bootstrap.json` は**創設時の旧名を記録する履歴**であり、現在のリポ名は本README・GitHubリポ設定・Controlに従う。
+
+## ライセンス
+[MIT](LICENSE)（2026-12-09、所有者指定）。同期classic生成物にも同じ著作権表示・許諾文を含める。TypeScriptは開発時専用（Apache-2.0）、実行依存ゼロ。配布パッケージの内容は `npm run test:package` で非公開のローカルpack検証を行う。
