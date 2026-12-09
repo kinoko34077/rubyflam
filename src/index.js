@@ -1,3 +1,5 @@
+import { convertParsedNotation, renderHtml, restoreOriginal } from "./output.js";
+
 // Rubyflam — shared source-position scanner.
 // Ruby character/range/length rules adapted from JO runtime/transform-shared.js
 // blob 24518621cb7816f8daee6bc67911a14bed74cac6. See docs/COMPATIBILITY.md.
@@ -279,6 +281,11 @@ export function parseAozora(source) {
   return parse(source, "aozora");
 }
 
-export function restoreOriginal(result) {
-  return result.segments.map(segment => segment.raw).join("");
+export { renderHtml, restoreOriginal };
+
+export function convertNotation(result, target) {
+  if (target !== "narou" && target !== "aozora") {
+    throw new TypeError("target must be narou or aozora");
+  }
+  return convertParsedNotation(result, target, target === "narou" ? parseNarou : parseAozora);
 }

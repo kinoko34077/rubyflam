@@ -5,13 +5,15 @@
 正式名は **Rubyflam**、日本語名は **ルビ振らん**、GitHubリポジトリ名は `rubyflam`。将来のパッケージ名は `rubyflam` を候補とする（公開・確保は未実施）。
 
 ## 現在の状態
-基礎解析コア（B2）。なろう・青空文庫の基本構文、青空文庫外字・アクセント分解・左右ルビ・ルビ状注記、原文保持を実装。複雑な注記の照合・相互変換・完全互換性・配布は未受入。
+解析・出力コア（C）。両形式の基本ルビ、青空文庫の特殊注記、原文復元、非破壊の記法変換、HTML fragment出力を実装。複雑な注記・本家完全互換・実ブラウザ・配布は未受入。
 
 ```js
-import { parseNarou, parseAozora, restoreOriginal } from './src/index.js';
+import { parseNarou, parseAozora, restoreOriginal, convertNotation, renderHtml } from './src/index.js';
 const result = parseNarou('｜漢字《かんじ》');
 // result.segments[0].base === '漢字'
 // restoreOriginal(result) === '｜漢字《かんじ》'
+// convertNotation(result, 'aozora').ok === true
+// renderHtml(result).html はHTML fragment
 ```
 
 Node 22以上で `npm test`。外部実行依存なし。実装契約・確認済み範囲は [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) 。

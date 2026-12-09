@@ -1,0 +1,140 @@
+// Output consumes the shared parser result. No second syntax recognizer.
+export function restoreOriginal(result) {
+  return result.segments.map(segment => segment.raw).join("");
+}
+
+const spanEqual = (a,b) => a.start === b.start && a.end === b.end;
+const aozoraMarkup = value => /※［＃|［＃|〔[^〕]*〕/u.test(value);
+const diagnostic = (code,span) => ({code,span:{...span}});
+
+// Meaning comparison deliberately ignores explicit-vs-implicit notation
+// and source offsets that move when canonical delimiters are inserted.
+function signature(result) {
+  const parts = [];
+  for (const s of result.segments) {
+    if (s.type === "text") {
+      const previous=parts.at(-1);
+      if (previous?.[0] === "text") previous[1] += s.raw;
+      else parts.push(["text",s.raw]);
+    } else {
+      parts.push([s.type,s.side,s.base,s.reading,
+        s.notation === "annotation-reference" ? "reference" : "inline"]);
+    }
+  }
+  return JSON.stringify(parts);
+}
+
+// Canonical ordinary ruby output is explicit full-width bar syntax.
+// Conversion is transactional: no partial or lossy output on failure.
+export function convertParsedNotation(result,target,parseTarget) {
+  const diagnostics = [...result.diagnostics];
+  const chunks = [];
+  let failed = false;
+  for (const s of result.segments) {
+    if (s.type === "text") {
+      chunks.push(s.raw);
+      if (result.format === "aozora" && target === "narou" && aozoraMarkup(s.raw)) {
+        diagnostics.push(diagnostic("non-ruby-markup-preserved",s.span));
+      }
+      continue;
+    }
+    const ordinary = s.type === "ruby" && s.side === "default" &&
+      s.notation !== "annotation-reference" && s.notation !== "annotation-range";
+    if (!ordinary) {
+      if (target === result.format && target === "aozora") {
+        chunks.push(s.raw);
+      } else {
+        failed=true;
+        diagnostics.push(diagnostic("target-annotation-unrepresentable",s.span));
+      }
+      continue;
+    }
+    if (target === "narou" && result.format === "aozora" &&
+        (aozoraMarkup(s.base) || aozoraMarkup(s.reading))) {
+      failed=true;
+      diagnostics.push(diagnostic("target-gaiji-or-accent-unrepresentable",s.span));
+      continue;
+    }
+    if (target === "narou" && (Array.from(s.base).length > 10 ||
+        Array.from(s.reading).length > 10)) {
+      failed=true;
+      diagnostics.push(diagnostic("target-length-limit",s.span));
+      continue;
+    }
+    chunks.push("｜"+s.base+"《"+s.reading+"》");
+  }
+  if (!failed) {
+    const text=chunks.join("");
+    if (signature(parseTarget(text)) === signature(result)) {
+      return {ok:true,format:target,text,diagnostics};
+    }
+    failed=true;
+    diagnostics.push(diagnostic("target-reparse-mismatch",{start:0,end:result.source.length}));
+  }
+  return {ok:false,format:result.format,text:restoreOriginal(result),diagnostics};
+}
+
+const escapeHtml = value => value.replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+})[c]);
+
+// Partition the displayed text, attaching backward-reference annotations to
+// the parent they reference, not repeating that parent a second time.
+function displayUnits(result,diagnostics) {
+  const units=[];
+  for(const s of result.segments) {
+    if(s.type==="text") {
+      units.push({kind:"text",raw:s.raw,span:s.span});
+      continue;
+    }
+    if(s.notation!=="annotation-reference") {
+      units.push({kind:"marked",base:s.base,baseSpan:s.baseSpan,marks:[s],span:s.span});
+      continue;
+    }
+    const previous=units.at(-1);
+    if(previous?.kind==="marked" && spanEqual(previous.baseSpan,s.baseSpan)) {
+      previous.marks.push(s);
+      previous.span={start:previous.span.start,end:s.span.end};
+    } else if(previous?.kind==="text" && previous.span.end===s.span.start &&
+      s.baseSpan.end===previous.span.end && s.baseSpan.start>=previous.span.start &&
+      previous.raw.slice(s.baseSpan.start-previous.span.start)===s.base) {
+      units.pop();
+      const n=s.baseSpan.start-previous.span.start;
+      if(n>0) units.push({kind:"text",raw:previous.raw.slice(0,n),
+        span:{start:previous.span.start,end:s.baseSpan.start}});
+      units.push({kind:"marked",base:s.base,baseSpan:s.baseSpan,marks:[s],
+        span:{start:s.baseSpan.start,end:s.span.end}});
+    } else {
+      units.push({kind:"text",raw:s.raw,span:s.span});
+      diagnostics.push(diagnostic("render-unmatched-reference",s.span));
+    }
+  }
+  return units;
+}
+
+// Return a safe HTML fragment and explicit unresolved-feature diagnostics.
+// User-controlled source can only appear as escaped text, never as markup.
+// The left reading is nested on the opposite CSS ruby side; no full Aozora
+// layout or gaiji glyph lookup is implied.
+export function renderHtml(result) {
+  const diagnostics=[...result.diagnostics];
+  const chunks=[];
+  for(const unit of displayUnits(result,diagnostics)) {
+    if(unit.kind==="text") {
+      chunks.push(escapeHtml(unit.raw));
+      continue;
+    }
+    let html=escapeHtml(unit.base);
+    for(const s of unit.marks) {
+      if(result.format==="aozora" && (aozoraMarkup(s.base)||aozoraMarkup(s.reading))) {
+        diagnostics.push(diagnostic("render-unresolved-aozora-markup",s.span));
+      }
+      const note=s.type==="note"?' data-rubyflam-kind="note"':"";
+      const side=s.side==="left"?' style="ruby-position:under"':"";
+      html="<ruby"+note+side+">"+html+"<rp>（</rp><rt>"+
+        escapeHtml(s.reading)+"</rt><rp>）</rp></ruby>";
+    }
+    chunks.push(html);
+  }
+  return {html:chunks.join(""),diagnostics};
+}
