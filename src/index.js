@@ -11,6 +11,10 @@ const SPECIAL_HAN = new Set(["仝", "々", "〆", "〇", "ヶ"]);
 const LINE_BREAK = /[\r\n\u2028\u2029]/u;
 const NAROU_KANA = /^(?:\p{Script=Hiragana}|\p{Script=Katakana}|[\u30FC\u30FB])+$/u;
 const span = (start, end) => ({ start, end });
+// Legacy JO's explicitly requested loose parent boundary. Official modes
+// never consult this rule.
+const LOOSE_BOUNDARY = /[\s\u3000。、，．,.!！?？:：;；\/／\\|｜「」『』（）()［］\[\]【】〈〉《》<>]/u;
+export const DEFAULT_RUBY_MARKERS = Object.freeze({open:"《",close:"》"});
 
 function charAt(source, at) {
   return String.fromCodePoint(source.codePointAt(at));
@@ -49,7 +53,7 @@ function readAnnotation(source, at) {
   return {end: i, closed: false};
 }
 
-function readDelimited(source, at, open, close, aozora = false) {
+function readDelimited(source, at, open, close, aozora = false, legacy = false) {
   let nested = false;
   let i = at + open.length;
   while (i < source.length) {
@@ -61,8 +65,8 @@ function readDelimited(source, at, open, close, aozora = false) {
       if (!a.closed) break;
       continue;
     }
-    if (c === close) return { end: i + c.length, readingEnd: i, nested };
-    if (c === open) {
+    if (source.startsWith(close, i)) return { end: i + close.length, readingEnd: i, nested };
+    if (!legacy && source.startsWith(open, i)) {
       nested = true;
       if (open === "(" || open === "（" || open === "〔") break;
     }
@@ -72,18 +76,43 @@ function readDelimited(source, at, open, close, aozora = false) {
 }
 
 function withinRubyLengthLimit(value, maxLength) {
-  return value.length > 0 && Array.from(value).length <= maxLength;
+  if (!value.length) return false;
+  if (maxLength === null) return true;
+  let count = 0;
+  for (const c of value) if (++count > maxLength) return false;
+  return true;
 }
 
-function parse(source, format) {
+function finiteLimit(value) {
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+export function inspectRubyPairLimits(base, ruby, options = {}) {
+  const baseLength = Array.from(String(base ?? "")).length;
+  const rubyLength = Array.from(String(ruby ?? "")).length;
+  const maxBaseLength = finiteLimit(options.maxBaseLength);
+  const maxRubyLength = finiteLimit(options.maxRubyLength);
+  const baseWithinLimit = maxBaseLength === null || baseLength <= maxBaseLength;
+  const rubyWithinLimit = maxRubyLength === null || rubyLength <= maxRubyLength;
+  return {baseLength, rubyLength, maxBaseLength, maxRubyLength,
+    baseWithinLimit, rubyWithinLimit, accepted:baseWithinLimit && rubyWithinLimit};
+}
+
+function parse(source, format, legacy = null) {
   if (typeof source !== "string") throw new TypeError("source must be a string");
   const narou = format === "narou";
+  const aozora = format === "aozora";
+  const maxBase = narou ? 10 : finiteLimit(legacy?.maxBaseLength);
+  const maxReading = narou ? 10 : finiteLimit(legacy?.maxRubyLength);
+  const pairFits = (base, reading) => withinRubyLengthLimit(base,maxBase) &&
+    withinRubyLengthLimit(reading,maxReading);
   const segments = [];
   const diagnostics = [];
   let cursor = 0;
   let i = 0;
   let runStart = 0;
   let runKind = null;
+  let looseStart = 0;
   let explicit = null;
   let opening = null;
   const emitText = end => {
@@ -91,6 +120,7 @@ function parse(source, format) {
   };
   const reset = end => {
     runStart = end;
+    looseStart = end;
     runKind = null;
     explicit = null;
   };
@@ -117,7 +147,7 @@ function parse(source, format) {
       i = next;
       continue;
     }
-    if (!narou && source.startsWith("※［＃", i)) {
+    if (aozora && source.startsWith("※［＃", i)) {
       const a = readAnnotation(source, i + 1);
       if (a.closed) {
         // The official gaiji-in-kanji-word rule treats the annotation as a
@@ -130,7 +160,7 @@ function parse(source, format) {
       i = a.end;
       continue;
     }
-    if (!narou && c === "〔") {
+    if (aozora && c === "〔") {
       const a = readDelimited(source, i, "〔", "〕", true);
       const body = a.readingEnd === null ? "" : source.slice(next, a.readingEnd);
       // Accent-decomposed Latin word: treat the complete notation as one
@@ -143,7 +173,7 @@ function parse(source, format) {
     }
     // Preserve all non-ruby directives verbatim. Recognize only the ruby
     // and ruby-like annotations explicitly covered by the official forms.
-    if (!narou && source.startsWith("［＃", i)) {
+    if (aozora && source.startsWith("［＃", i)) {
       const a = readAnnotation(source, i);
       if (!a.closed) {
         note("unclosed-annotation", i, a.end);
@@ -195,16 +225,20 @@ function parse(source, format) {
       reset(i);
       continue;
     }
-    if (c === "｜" || (narou && c === "|")) {
+    const customOpen = legacy && source.startsWith(legacy.markers.open, i);
+    if (!customOpen && (c === "｜" || (!aozora && c === "|"))) {
       explicit = i;
       runKind = null;
       runStart = next;
+      looseStart = next;
       i = next;
       continue;
     }
     const paren = narou && (c === "(" || c === "（");
-    if (c === "《" || paren) {
-      const close = c === "《" ? "》" : c === "(" ? ")" : "）";
+    if (legacy ? customOpen : c === "《" || paren) {
+      const open = legacy ? legacy.markers.open : c;
+      const close = legacy ? legacy.markers.close : c === "《" ? "》" : c === "(" ? ")" : "）";
+      const readingStart = i + open.length;
       // Parentheses outside a possible ruby are ordinary text. Do not eat a
       // separate ruby inside an unrelated parenthetical expression.
       const suppressed = paren && explicit === i - 1;
@@ -215,7 +249,7 @@ function parse(source, format) {
         i = next;
         continue;
       }
-      const part = readDelimited(source, i, c, close, !narou);
+      const part = readDelimited(source, i, open, close, aozora, !!legacy);
       const start = i;
       if (paren && !suppressed && (part.readingEnd === null || part.nested ||
           !NAROU_KANA.test(source.slice(next, part.readingEnd)))) {
@@ -238,22 +272,28 @@ function parse(source, format) {
         reset(i);
         continue;
       }
-      const hasBar = !paren && explicit !== null;
-      const baseStart = hasBar ? explicit + 1 : runStart;
+      let hasBar = !paren && explicit !== null;
+      const reading = source.slice(readingStart, part.readingEnd);
+      // JO accepts a strict implicit range first, then its optional loose
+      // range. An unusable explicit range can fall back to an implicit one.
+      if (legacy && hasBar && !pairFits(source.slice(explicit+1,start),reading)) hasBar=false;
+      let baseStart = hasBar ? explicit + 1 : runStart;
+      let implicitKindOK = aozora ? runKind !== null : runKind === "han";
+      if (legacy && !hasBar && legacy.allowLooseImplicitBase === true &&
+          (!implicitKindOK || !pairFits(source.slice(baseStart,start),reading))) {
+        baseStart=looseStart;
+        implicitKindOK=baseStart<start;
+      }
       const rawStart = hasBar ? explicit : baseStart;
       const base = source.slice(baseStart, start);
-      const reading = source.slice(next, part.readingEnd);
-      const implicitKindOK = narou ? runKind === "han" : runKind !== null;
       const validBase = hasBar || implicitKindOK;
-      const validReading = !narou || hasBar || NAROU_KANA.test(reading);
-      const withinLimit = !narou || (
-        withinRubyLengthLimit(base, 10) && withinRubyLengthLimit(reading, 10)
-      );
+      const validReading = aozora || hasBar || NAROU_KANA.test(legacy ? reading.trim() : reading);
+      const withinLimit = pairFits(base, reading);
       // Narou's help warns about these characters but does not specify all
       // acceptance cases. Do not silently truncate or claim exact parity.
       const ambiguousSymbols = narou && /[&"<>]/u.test(base + reading);
       if (validBase && base.length && reading.length && validReading && withinLimit && !ambiguousSymbols) {
-        emitMarked("ruby", rawStart, part.end, baseStart, start, next, part.readingEnd,
+        emitMarked("ruby", rawStart, part.end, baseStart, start, readingStart, part.readingEnd,
           "default", paren ? "parentheses" : hasBar ? "explicit" : "implicit");
       } else if (!paren) {
         const code = ambiguousSymbols ? "unverified-symbol" :
@@ -266,6 +306,7 @@ function parse(source, format) {
     }
     // Iterate by code point, but retain source indices in UTF-16 units.
     extendRun(baseKind(c, runKind), i);
+    if (legacy && LOOSE_BOUNDARY.test(c)) looseStart=next;
     i = next;
   }
   if (opening) note("unclosed-annotation-range", opening.start, source.length);
@@ -279,6 +320,63 @@ export function parseNarou(source) {
 
 export function parseAozora(source) {
   return parse(source, "aozora");
+}
+
+// Explicit compatibility profile for the real JO/TAR caller contracts.
+// No URL settings, hidden/enabled UI state or orthography logic belong here.
+function normalizeLegacyMarkers(markers) {
+  return {
+    open:String(markers?.open ?? DEFAULT_RUBY_MARKERS.open).trim() || DEFAULT_RUBY_MARKERS.open,
+    close:String(markers?.close ?? DEFAULT_RUBY_MARKERS.close).trim() || DEFAULT_RUBY_MARKERS.close
+  };
+}
+
+export function parseLegacyRuby(source, markers=DEFAULT_RUBY_MARKERS, options={}) {
+  return parse(String(source ?? ""), "legacy", {...options,markers:normalizeLegacyMarkers(markers)});
+}
+
+function legacySegments(result) {
+  return result.segments.map(s => s.type==="text" ? {type:"text",text:s.raw} :
+    {type:"ruby",text:result.source.slice(s.baseSpan.start,s.span.end),base:s.base,ruby:s.reading});
+}
+
+export function parseRubySegments(value, markers=DEFAULT_RUBY_MARKERS, options={}) {
+  return legacySegments(parseLegacyRuby(value,markers,options));
+}
+
+export function normalizeNarouRubyText(value,options={}) {
+  const result=parseLegacyRuby(value,DEFAULT_RUBY_MARKERS,options);
+  return result.segments.map(s => s.type==="ruby" && s.notation==="implicit" ? "｜"+s.raw : s.raw).join("");
+}
+
+export function parseRenderableRubySegments(value,pageMarkers=DEFAULT_RUBY_MARKERS,options={}) {
+  const primary=parseLegacyRuby(value,DEFAULT_RUBY_MARKERS,{
+    ...options,allowLooseImplicitBase:options.allowLooseNarouImplicitBase===true
+  });
+  const markers=normalizeLegacyMarkers(pageMarkers);
+  if(markers.open===DEFAULT_RUBY_MARKERS.open && markers.close===DEFAULT_RUBY_MARKERS.close) {
+    return legacySegments(primary);
+  }
+  const segments=[];
+  const push=s=>{
+    const last=segments.at(-1);
+    if(s.type==="text" && last?.type==="text") last.text+=s.text;
+    else segments.push(s);
+  };
+  for(const s of primary.segments){
+    if(s.type!=="text") {
+      push({type:"ruby",text:primary.source.slice(s.baseSpan.start,s.span.end),base:s.base,ruby:s.reading});
+      continue;
+    }
+    for(const page of parseRubySegments(s.raw,markers,{
+      ...options,allowLooseImplicitBase:options.allowLoosePageImplicitBase===true
+    })) push(page);
+  }
+  return segments;
+}
+
+export function hasRubySegments(segments) {
+  return Array.isArray(segments) && segments.some(s=>s?.type==="ruby");
 }
 
 export { renderHtml, restoreOriginal };

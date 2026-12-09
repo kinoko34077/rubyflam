@@ -9,7 +9,7 @@ export type MarkedSegment = {
 export type RubySegment = MarkedSegment & {type: "ruby"};
 export type NoteSegment = MarkedSegment & {type: "note"};
 export type ParseResult = {
-  source: string; format: "narou" | "aozora";
+  source: string; format: "narou" | "aozora" | "legacy";
   segments: (TextSegment | MarkedSegment)[];
   diagnostics: { code: string; span: Span }[];
 };
@@ -19,7 +19,21 @@ export function restoreOriginal(result: ParseResult): string;
 
 export type OutputDiagnostic = {code: string; span: Span};
 export type ConversionResult = {
-  ok: boolean; format: "narou" | "aozora"; text: string; diagnostics: OutputDiagnostic[];
+  ok: boolean; format: "narou" | "aozora" | "legacy"; text: string; diagnostics: OutputDiagnostic[];
 };
 export function convertNotation(result: ParseResult, target: "narou" | "aozora"): ConversionResult;
 export function renderHtml(result: ParseResult): {html: string; diagnostics: OutputDiagnostic[]};
+
+export type RubyMarkers = {open: string; close: string};
+export type LegacyOptions = {maxBaseLength?: number; maxRubyLength?: number; allowLooseImplicitBase?: boolean; allowLooseNarouImplicitBase?: boolean; allowLoosePageImplicitBase?: boolean};
+export type LegacySegment = {type:"text";text:string} | {type:"ruby";text:string;base:string;ruby:string};
+export const DEFAULT_RUBY_MARKERS: Readonly<RubyMarkers>;
+export function parseLegacyRuby(source: string,markers?: Partial<RubyMarkers>,options?: LegacyOptions): ParseResult;
+export function parseRubySegments(source: string,markers?: Partial<RubyMarkers>,options?: LegacyOptions): LegacySegment[];
+export function parseRenderableRubySegments(source: string,markers?: Partial<RubyMarkers>,options?: LegacyOptions): LegacySegment[];
+export function normalizeNarouRubyText(source: string,options?: LegacyOptions): string;
+export function inspectRubyPairLimits(base: string,ruby: string,options?: LegacyOptions): {
+  baseLength:number; rubyLength:number; maxBaseLength:number|null; maxRubyLength:number|null;
+  baseWithinLimit:boolean; rubyWithinLimit:boolean; accepted:boolean;
+};
+export function hasRubySegments(segments: unknown): boolean;
