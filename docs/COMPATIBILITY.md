@@ -52,4 +52,4 @@ Node package self-referenceと長い不正入力の復元もテストする。�
 ### D2b-2 外字分類・複合注記と型契約
 公式外字注記一覧 https://www.aozora.gr.jp/annotation/external_character.html とその他 https://www.aozora.gr.jp/annotation/etc.html を根拠とする。外字の原文は保持したまま、明示Unicodeスカラーと限定した既知の名称・漢字構成/水準表記から親文字候補を分類する。全外字を漢字扱いしない。不明分類は診断し、暗黙範囲を推測せず明示ルビを利用できる。外字辞書や字形変換は持ち込まない。
 入れ子・重複範囲・非ルビ組版注記が範囲内にある場合は、原文保持と診断を優先し架空の親文字を作らない。独立ルビは維持。後方参照が不透明な注記内部に掛からないようにする。公式の同一親文字左右ルビ・外字を含む開始終了型は維持する。一般的な組版の重複範囲を完全描画する機能ではない。
-型検証: `npm run test:types` は利用者と同じpackage自己参照をTypeScriptのstrict/NodeNextで実際に型検査する。CIの既存tscを使用し版を記録する（TypeScriptは実行依存ではない）。公式/legacyモードの戻り値のformat型、ruby/note/textの識別、旧互換APIおよび不正引数を検証する。長文の実測はrunner参考値、速度保証は設けない。
+型検証: `npm run test:types` は利用者と同じpackage自己参照をTypeScriptのstrict/NodeNextで実際に型検査する。CI runnerにtscが存在しなかったため、TypeScript 5.8.3（Apache-2.0）を開発専用に固定し、package-lock.jsonのintegrityをnpm ciで検証してから型検査する。install scriptsは無効。実行依存ゼロは維持し、ライブラリ本体やclassic生成にTypeScriptを組み込まない。型検査のみの開発環境で必要となる。公式/legacyモードの戻り値のformat型、ruby/note/textの識別、旧互換APIおよび不正引数を検証する。長文の実測はrunner参考値、速度保証は設けない。
