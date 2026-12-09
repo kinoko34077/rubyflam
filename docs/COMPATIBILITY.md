@@ -48,3 +48,8 @@ Node package self-referenceと長い不正入力の復元もテストする。�
 - https://www.aozora.gr.jp/annotation/external_character.html と https://www.aozora.gr.jp/accent_separation.html に基づき、マクロン等の分解記号と空白を含む範囲を保全する。分解記号のある欧文の範囲候補として検出し、字形の復号・全組合せ検証は行わない。複数語の分解範囲へ暗黙ルビを推測で適用しない。通常の亀甲括弧の誤認を抑制する。未解決記法の出力診断は保守的なまま維持する。
 - 代表境界、公式モード分離、原文座標、変換拒否、10万文字の未閉鎖括弧を回帰化。測定ログは実行環境の参考値であり速度保証ではない。
 - なろうの公式未記載条件（文字数の実測単位、一部記号・抑制表示・不正構文）は未照合。過去の第三者報告を現行本家の実測と同一視しない。
+
+### D2b-2 外字分類・複合注記と型契約
+公式外字注記一覧 https://www.aozora.gr.jp/annotation/external_character.html とその他 https://www.aozora.gr.jp/annotation/etc.html を根拠とする。外字の原文は保持したまま、明示Unicodeスカラーと限定した既知の名称・漢字構成/水準表記から親文字候補を分類する。全外字を漢字扱いしない。不明分類は診断し、暗黙範囲を推測せず明示ルビを利用できる。外字辞書や字形変換は持ち込まない。
+入れ子・重複範囲・非ルビ組版注記が範囲内にある場合は、原文保持と診断を優先し架空の親文字を作らない。独立ルビは維持。後方参照が不透明な注記内部に掛からないようにする。公式の同一親文字左右ルビ・外字を含む開始終了型は維持する。一般的な組版の重複範囲を完全描画する機能ではない。
+型検証: `npm run test:types` は利用者と同じpackage自己参照をTypeScriptのstrict/NodeNextで実際に型検査する。CI runnerにtscが存在しなかったため、TypeScript 5.8.3（Apache-2.0）を開発専用に固定し、package-lock.jsonのintegrityをnpm ciで検証してから型検査する。install scriptsは無効。実行依存ゼロは維持し、ライブラリ本体やclassic生成にTypeScriptを組み込まない。型検査のみの開発環境で必要となる。公式/legacyモードの戻り値のformat型、ruby/note/textの識別、旧互換APIおよび不正引数を検証する。長文の実測はrunner参考値、速度保証は設けない。

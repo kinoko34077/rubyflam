@@ -1,0 +1,41 @@
+// TypeScript consumer self-reference: no copied implementation or runtime dependency.
+import {
+  parseNarou, parseAozora, parseLegacyRuby, parseRubySegments, parseRenderableRubySegments,
+  DEFAULT_RUBY_MARKERS, inspectRubyPairLimits, normalizeNarouRubyText, hasRubySegments,
+  restoreOriginal, convertNotation, renderHtml
+} from "rubyflam";
+import type { ParseResult, Span, RubySegment, NoteSegment, LegacySegment, ConversionResult } from "rubyflam";
+
+const n: ParseResult<"narou"> = parseNarou("漢字《かんじ》");
+const a: ParseResult<"aozora"> = parseAozora("漢字《かんじ》");
+const l: ParseResult<"legacy"> = parseLegacyRuby("漢字[かんじ]",{open:"[",close:"]"});
+for(const result of [n,a,l]){
+  const restored: string = restoreOriginal(result);
+  const conversion: ConversionResult = convertNotation(result,"aozora");
+  const html: string = renderHtml(result).html;
+  for(const segment of result.segments){
+    const s: Span = segment.span;
+    if(segment.type==="ruby"){ const ruby: RubySegment=segment; const reading: string=ruby.reading; }
+    else if(segment.type==="note"){ const note: NoteSegment=segment; const side:"left"|"default"=note.side; }
+    else {
+      const raw: string=segment.raw;
+      // @ts-expect-error text segments have no reading
+      segment.reading;
+    }
+  }
+}
+const old: LegacySegment[]=parseRubySegments("漢字《かんじ》",DEFAULT_RUBY_MARKERS,{maxBaseLength:24});
+const mixed: LegacySegment[]=parseRenderableRubySegments("かな交じり《かなまじり》",undefined,{allowLooseNarouImplicitBase:true});
+const accepted: boolean=inspectRubyPairLimits("字","じ").accepted;
+const norm: string=normalizeNarouRubyText("字《じ》");
+const exists: boolean=hasRubySegments(old);
+// @ts-expect-error source must be string
+parseNarou(12);
+// @ts-expect-error only official conversion destinations are accepted
+convertNotation(a,"legacy");
+// @ts-expect-error official parsers do not receive legacy options
+parseNarou("字",{maxBaseLength:24});
+// @ts-expect-error old markers are immutable
+DEFAULT_RUBY_MARKERS.open="(";
+// @ts-expect-error format-specific parse result is not a different mode
+const wrong: ParseResult<"narou">=a;

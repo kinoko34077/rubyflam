@@ -16,6 +16,10 @@
   "scripts": {
     "test": "node --test",
     "test:browser": "npm run build:classic && node tools/verify-browser.mjs",
-    "build:classic": "node tools/build-classic.mjs"
+    "build:classic": "node tools/build-classic.mjs",
+    "test:types": "tsc --version && tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext tools/type-contract.ts"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3"
   }
 }
