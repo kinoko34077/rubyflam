@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Rubyflam 確認ページ</title>
+<style>
+:root{color-scheme:light dark;--border:#b5b5b5;--muted:#666;--bg:#f5f6f8;--accent:#684b9e}
+@media(prefers-color-scheme:dark){:root{--border:#626262;--muted:#bbb;--bg:#292a2e;--accent:#bfa4ff}}
+*{box-sizing:border-box}
+body{margin:0;padding:20px 16px 48px;font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1040px;margin:auto}
+h1{font-size:26px;line-height:1.3;margin:0 0 4px}
+h2{font-size:16px;margin:0 0 10px}
+p{margin:0 0 12px}
+small,.muted{color:var(--muted);font-size:13px}
+.panel{border:1px solid var(--border);border-radius:12px;padding:16px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}
+label{display:inline-block;font-weight:600}
+button,select,input,textarea{font:inherit;color:inherit;border:1px solid var(--border);border-radius:7px;background:Canvas;padding:8px 10px;max-width:100%}
+button,select{min-height:44px}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+textarea{width:100%;min-height:168px;resize:vertical;display:block}
+#preview{min-height:168px;padding:12px 4px;font-size:24px;line-height:2.5;white-space:pre-wrap;overflow-wrap:anywhere}
+#preview.vertical{writing-mode:vertical-rl;height:260px;max-width:100%;overflow:auto}
+rt{font-size:.5em}
+.output{min-height:100px;font-size:15px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);padding:12px;border-radius:8px;font-size:12px;max-height:420px;overflow:auto}
+summary{cursor:pointer;padding:8px 0;font-weight:600}
+#status{min-height:1.7em;font-size:13px}
+#legacy{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#legacy[hidden]{display:none}
+#legacy input[type=text]{width:5em}#legacy input[type=number]{width:6em}
+@media(max-width:620px){body{padding:16px 10px 32px}.grid{grid-template-columns:1fr}.panel{padding:12px}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Rubyflam <small>ルビ振らん</small></h1>
+<p class="muted">手入力で現行ライブラリを確認できます。入力は送信・保存されません。本家の完全互換は未確認です。</p>
+<div class="controls">
+<label for="mode">入力形式</label>
+<select id="mode"><option value="narou">小説家になろう</option><option value="aozora">青空文庫</option><option value="legacy">旧JO互換（任意区切り）</option></select>
+<label for="writing">表示</label>
+<select id="writing"><option value="horizontal">横書き</option><option value="vertical">縦書き</option></select>
+</div>
+<div id="legacy" hidden>
+<label>開始 <input id="open" type="text" value="《"></label>
+<label>終了 <input id="close" type="text" value="》"></label>
+<label>親文字上限 <input id="maxbase" type="number" min="1" placeholder="なし"></label>
+<label>読み上限 <input id="maxreading" type="number" min="1" placeholder="なし"></label>
+<label><input id="loose" type="checkbox"> 緩い親文字認識</label>
+</div>
+<div class="grid">
+<section class="panel"><h2><label for="source">入力テキスト</label></h2>
+<textarea id="source" spellcheck="false" autocorrect="off" autocapitalize="off">｜漢字《かんじ》と学校《がっこう》。
+｜青空《あおぞら》を見上げる。</textarea>
+<div class="controls"><button id="example">例文に戻す</button><button id="clear">空にする</button></div>
+</section>
+<section class="panel"><h2>ルビの表示結果</h2><div id="preview"></div><p id="status" role="status" aria-live="polite"></p></section>
+</div>
+<div class="grid">
+<section class="panel"><h2><label for="narou">なろう形式への変換</label></h2><p id="narou-status" class="muted"></p><textarea class="output" id="narou" readonly></textarea></section>
+<section class="panel"><h2><label for="aozora">青空文庫形式への変換</label></h2><p id="aozora-status" class="muted"></p><textarea class="output" id="aozora" readonly></textarea></section>
+</div>
+<section class="panel"><h2>解析・描画・変換の警告</h2><pre id="diagnostics"></pre>
+<details><summary>解析データ（JSON）</summary><pre id="segments"></pre></details>
+<details><summary>生成されたHTML</summary><pre id="html"></pre></details>
+<details><summary>復元した原文</summary><pre id="original"></pre></details>
+</section>
+<p class="muted" style="margin-top:12px">Rubyflam / MIT • <a href="https://github.com/kinoko34077/rubyflam">ソースコード</a></p>
+</main>
+<!-- RUBYFLAM_CLASSIC -->
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const examples={
+ narou:"｜漢字《かんじ》と学校《がっこう》。\n｜青空《あおぞら》を見上げる。",
+ aozora:"青空文庫《あおぞらぶんこ》［＃「青空文庫」の左に「aozora」のルビ］\n誤字［＃「字」に「ママ」の注記］",
+ legacy:"｜漢字《かんじ》と学校《がっこう》。\nかな交じり《かなまじり》"
+};
+function number(id){const n=el(id).valueAsNumber;return Number.isFinite(n)&&n>0?n:undefined}
+function update(){
+ const source=el("source").value,mode=el("mode").value;
+ el("legacy").hidden=mode!=="legacy";
+ el("preview").classList.toggle("vertical",el("writing").value==="vertical");
+ try{
+  const api=globalThis.Rubyflam;
+  const result=mode==="narou"?api.parseNarou(source):mode==="aozora"?api.parseAozora(source):api.parseLegacyRuby(source,{open:el("open").value,close:el("close").value},{maxBaseLength:number("maxbase"),maxRubyLength:number("maxreading"),allowLooseImplicitBase:el("loose").checked});
+  const rendered=api.renderHtml(result),original=api.restoreOriginal(result);
+  el("preview").innerHTML=rendered.html;
+  const diagnostics={解析:result.diagnostics,描画:rendered.diagnostics};
+  for(const target of ["narou","aozora"]){
+   const conversion=api.convertNotation(result,target);
+   el(target).value=conversion.text;
+   el(target+"-status").textContent=conversion.ok?"変換可能":"変換不可：原文を保持";
+   diagnostics[target==="narou"?"なろう変換":"青空文庫変換"]=conversion.diagnostics;
+  }
+  const count=result.segments.filter(s=>s.type==="ruby").length,notes=result.segments.filter(s=>s.type==="note").length;
+  el("status").textContent="ルビ "+count+" 件 / 注記 "+notes+" 件 / 原文復元 "+(original===source?"一致":"不一致");
+  el("diagnostics").textContent=Object.values(diagnostics).every(a=>a.length===0)?"警告なし":JSON.stringify(diagnostics,null,2);
+  el("segments").textContent=JSON.stringify(result,null,2);
+  el("html").textContent=rendered.html;
+  el("original").textContent=original;
+ }catch(error){
+  el("preview").textContent=source;
+  el("status").textContent="処理失敗：入力は保持されています";
+  el("diagnostics").textContent=String(error);
+  for(const id of ["narou","aozora"]){el(id).value="";el(id+"-status").textContent="処理失敗"}
+  for(const id of ["segments","html","original"])el(id).textContent="";
+ }
+}
+for(const id of ["source","open","close","maxbase","maxreading"])el(id).addEventListener("input",update);
+for(const id of ["mode","writing","loose"])el(id).addEventListener("change",update);
+el("example").addEventListener("click",()=>{el("source").value=examples[el("mode").value];update();el("source").focus()});
+el("clear").addEventListener("click",()=>{el("source").value="";update();el("source").focus()});
+update();
+</script>
+</body>
+</html>

@@ -44,3 +44,6 @@ Node 22以上で `npm test`。外部実行依存なし。`npm run build:classic`
 
 ## ライセンス
 [MIT](LICENSE)（2026-12-09、所有者指定）。同期classic生成物にも同じ著作権表示・許諾文を含める。TypeScriptは開発時専用（Apache-2.0）、実行依存ゼロ。配布パッケージの内容は `npm run test:package` で非公開のローカルpack検証を行う。
+
+## 簡易確認ページ
+`npm run build:playground` で `dist/rubyflam-check.html` を生成し、ブラウザで開く。単一HTMLで通信・インストール不要（生成にはNode 22以上が必要）。手入力、3解析モード、縦横書き、変換・警告・解析データを確認できる。入力は送信・保存しない。本家完全互換の証明や公開サイトではない。
