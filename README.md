@@ -5,7 +5,7 @@
 正式名は **Rubyflam**、日本語名は **ルビ振らん**、GitHubリポジトリ名は `rubyflam`。将来のパッケージ名は `rubyflam` を候補とする（公開・確保は未実施）。
 
 ## 現在の状態
-両形式の基本ルビ、青空文庫の特殊注記、原文復元、非破壊の記法変換、HTML fragment出力、旧JO/TAR互換入口を実装。Node・TypeScript・実Chromeの代表検証済み。本家未記載挙動・一部外字/複合注記の完全互換・既存consumer移行は [#2](https://github.com/kinoko34077/rubyflam/issues/2) で対象別に進行し、npm公開は未実施。
+両形式の基本ルビ、青空文庫の特殊注記、原文復元、非破壊の記法変換、HTML fragment出力、旧JO/TAR互換入口を実装。Node・TypeScript・実Chromeの代表検証済み。本家未記載挙動・一部外字/複合注記の完全互換は [#1](https://github.com/kinoko34077/rubyflam/issues/1) で未受入。既存consumer移行は [#2](https://github.com/kinoko34077/rubyflam/issues/2) で対象別に進行し、npm公開は未実施。
 
 ```js
 import { parseNarou, parseAozora, restoreOriginal, convertNotation, renderHtml } from './src/index.js';
