@@ -19,7 +19,7 @@ const server=createServer(async(req,res)=>{
  try{
   let body=await readFile(new URL(item[0],import.meta.url),"utf8");
   if(req.url==="/playground-test"){
-   const test=await readFile(new URL("./playground-test.js",import.meta.url),"utf8");
+   const test=await readFile(new URL("./playground-browser-check.js",import.meta.url),"utf8");
    body=body.replace("</body>",()=>"<script>"+test+"</script></body>");
   }
   res.writeHead(200,{"Content-Type":item[1]});res.end(body);
