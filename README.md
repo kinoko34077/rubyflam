@@ -5,7 +5,7 @@
 正式名は **Rubyflam**、日本語名は **ルビ振らん**、GitHubリポジトリ名は `rubyflam`。将来のパッケージ名は `rubyflam` を候補とする（公開・確保は未実施）。
 
 ## 現在の状態
-両形式の基本ルビ、青空文庫の特殊注記、原文復元、非破壊の記法変換、HTML fragment出力、旧JO/TAR互換入口を実装。Node・TypeScript・実Chromeの代表検証済み。本家未記載挙動・一部外字/複合注記の完全互換・既存consumer移行・npm公開は未受入。
+両形式の基本ルビ、青空文庫の特殊注記、原文復元、非破壊の記法変換、HTML fragment出力、旧JO/TAR互換入口を実装。Node・TypeScript・実Chromeの代表検証済み。本家未記載挙動・一部外字/複合注記の完全互換・既存consumer移行は [#2](https://github.com/kinoko34077/rubyflam/issues/2) で対象別に進行し、npm公開は未実施。
 
 ```js
 import { parseNarou, parseAozora, restoreOriginal, convertNotation, renderHtml } from './src/index.js';
@@ -23,7 +23,7 @@ Node 22以上で `npm test`。外部実行依存なし。`npm run build:classic`
 - 青空文庫記法を共通解析コアへ統合する。`aozora-wasm 0.5.0` は比較検証で公式記法との不一致と依存負担を確認し、必須実行依存には採用しない。
 - `japanese-orthography/runtime/transform-shared.js` など既存ルビコードを正本・回帰テストとして移植し、重複実装を残さない。
 - 入力の原文範囲・記法・読み・親文字を保全し、HTML等へのレンダリングと再シリアライズを分離する。
-- 単体ライブラリ受入後に、各既存リポのルビ処理を利用側アダプターへ段階的に置換する。
+- 対象APIの独立受入後、各既存リポのルビ処理を利用側アダプターへ段階的に置換する。
 
 ## 参照
 - 既存正本: https://github.com/kinoko34077/japanese-orthography
@@ -33,7 +33,7 @@ Node 22以上で `npm test`。外部実行依存なし。`npm run build:classic`
 
 ## 境界
 - 本リポはルビ記法の解析・構造化・描画用データ変換を所有する。漢字の読み自動生成、辞書・語義解決、歴史的表記変換は対象外。
-- 本リポの仕様・ライブラリが正式受入されるまで、既存利用リポの既存コードは変更しない。
+- 2026-12-09本人指示により、本家未記載挙動の直接観測は独立保留。受入済みの旧互換APIに限って対象ごとの検証・復旧可能な移行を先行する。完全互換を宣言する条件は維持する。
 - MITライセンスで公開ソースを提供する。npm公開・リリースは別の決定。第三者由来の素材に適用される権利を上書きしない。
 
 ## 創設と命名の履歴
