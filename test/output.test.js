@@ -51,7 +51,7 @@ test("HTML escapes input in text, base and reading",()=>{
 });
 test("HTML both-side ruby does not duplicate parent",()=>{
  const r=renderHtml(A("青空文庫《あおぞらぶんこ》［＃「青空文庫」の左に「aozora」のルビ］"));
- assert.equal(r.html,'<ruby style="ruby-position:under"><ruby>青空文庫<rp>（</rp><rt>あおぞらぶんこ</rt><rp>）</rp></ruby><rp>（</rp><rt>aozora</rt><rp>）</rp></ruby>');
+ assert.equal(r.html,'<ruby style="ruby-position:under"><ruby style="ruby-position:over">青空文庫<rp>（</rp><rt>あおぞらぶんこ</rt><rp>）</rp></ruby><rp>（</rp><rt>aozora</rt><rp>）</rp></ruby>');
  assert.equal(r.diagnostics.length,0);
 });
 test("HTML left-only reference retains prefix",()=>{

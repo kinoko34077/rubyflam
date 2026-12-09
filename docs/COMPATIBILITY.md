@@ -32,4 +32,6 @@ parseNarou/parseAozora は同期、入力はJS文字列。原文の非重複・�
 
 `restoreOriginal(result)` は完全復元。`convertNotation(result, target)` は通常ルビを全角縦線の明示形式へ正規化し、変換先で再解析した意味と通常文字が同一の場合だけ `ok:true`。非互換の左右ルビ/注記・字数超過・未解決外字/アクセント・再解析不一致は `ok:false` とし、text/formatは元入力/元形式を返す。青空文庫内の特殊注記はそのまま保持。非ルビ注記をなろうへ移すときは元記法を保持し診断する。診断範囲は元入力座標。
 
-`renderHtml(result)` はエスケープ済みHTML fragmentと診断を返す。左右ルビは親文字を重複させず、反対側はCSS ruby-position:underの入れ子。ルビ状注記はdata属性で識別。非ルビ注記・未解析記法は文字として保持。青空文庫外字やアクセント分解の字形は未解決のまま表示し診断する。全文組版は対象外。実ブラウザでの表示確認はD。
+`renderHtml(result)` はエスケープ済みHTML fragmentと診断を返す。左右ルビは親文字を重複させず、反対側はCSS ruby-position:underの入れ子。ルビ状注記はdata属性で識別。非ルビ注記・未解析記法は文字として保持。青空文庫外字やアクセント分解の字形は未解決のまま表示し診断する。全文組版は対象外。実ブラウザの水平/縦書き位置、DOM安全性、公開ESM入口を `npm run test:browser` で検証する。左右ルビのCSS継承による同側配置を防ぐため、反対側の入れ子に通常側ルビがある場合は `ruby-position:over` を明示する。
+
+Node package self-referenceと長い不正入力の復元もテストする。ブラウザ検証はChromeの実際のDOM/計算済みスタイル/矩形を確認する代表テストであり、全ブラウザや本家表示との完全互換を保証しない。

@@ -64,7 +64,7 @@ function readDelimited(source, at, open, close, aozora = false) {
     if (c === close) return { end: i + c.length, readingEnd: i, nested };
     if (c === open) {
       nested = true;
-      if (open === "(" || open === "（") break;
+      if (open === "(" || open === "（" || open === "〔") break;
     }
     i += c.length;
   }
