@@ -45,12 +45,22 @@ test("ordinary brackets and whitespace are not absorbed as implicit alphabet par
 });
 
 test("Aozora-specific recognition leaves Narou and legacy profiles isolated",()=>{
-  for(const source of ["ΛΟΓΟΣ《ロゴス》","〔a_〕《アー》","Dr.Watson《ワトソン》"]){
+  for(const source of ["ΛΟΓΟΣ《ロゴス》","〔a_〕《アー》"]){
     for(const parse of [parseNarou,parseLegacyRuby]){
       const result=parse(source);
       assert.equal(result.segments.some(s=>s.type==="ruby"),false);
       assert.equal(restoreOriginal(result),source);
     }
+  }
+});
+
+test("Aozora joins alphabet punctuation without changing the legacy contract",()=>{
+  const source="Dr.Watson《ワトソン》";
+  assert.equal(parseAozora(source).segments.find(s=>s.type==="ruby")?.base,"Dr.Watson");
+  assert.equal(parseNarou(source).segments.find(s=>s.type==="ruby")?.base,"Watson");
+  assert.equal(parseLegacyRuby(source).segments.some(s=>s.type==="ruby"),false);
+  for(const parse of [parseAozora,parseNarou,parseLegacyRuby]){
+    assert.equal(restoreOriginal(parse(source)),source);
   }
 });
 

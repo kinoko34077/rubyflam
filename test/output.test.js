@@ -101,3 +101,13 @@ test("Invalid offset does not inject styles or discard output",()=>{
   assert.ok(out.diagnostics.some(d=>d.code==="invalid-ruby-offset"));
  }
 });
+
+test("Narou conversion and parser use the same extended kana limit",()=>{
+  for(const n of [11,20]){
+    const kana="か".repeat(n),input="漢字《"+kana+"》";
+    check(A,input,"narou","｜"+input);
+    check(N,input,"narou","｜"+input);
+  }
+  rejected(A,"漢字《"+"か".repeat(21)+"》","narou","target-length-limit");
+  rejected(A,"漢字《"+"A".repeat(11)+"》","narou","target-length-limit");
+});

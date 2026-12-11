@@ -20,6 +20,10 @@ const LINE_BREAK = /[\r\n\u2028\u2029]/u;
 // separate from the official Narou profile's provisional character rules.
 const LEGACY_KANA = /^[\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff\uff66-\uff9d]+$/u;
 const NAROU_KANA = /^(?:\p{Script=Hiragana}|\p{Script=Katakana}|[\u30FC\u30FB])+$/u;
+// Public Narou rendered examples (2024-09-08 author experiment) show
+// ASCII/fullwidth Latin and mixed Han/Latin implicit runs, and 々 is
+// not an implicit parent at a round parenthesis. Keep legacy isolated.
+const NAROU_LATIN = /[A-Za-zＡ-Ｚａ-ｚ]/u;
 const span = (start, end) => ({ start, end });
 // Legacy JO's explicitly requested loose parent boundary. Official modes
 // never consult this rule.
@@ -115,6 +119,14 @@ function withinRubyLengthLimit(value, maxLength) {
   return true;
 }
 
+// The published example also establishes 20 kana characters in the
+// reading, beyond the general 10-character help limit. One rule serves
+// parsing and conversion; exact unobserved character boundaries remain provisional.
+function narouPairFits(base, reading) {
+  return withinRubyLengthLimit(base,10) &&
+    withinRubyLengthLimit(reading,NAROU_KANA.test(reading)?20:10);
+}
+
 function finiteLimit(value) {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
@@ -134,9 +146,9 @@ function parse(source, format, legacy = null) {
   if (typeof source !== "string") throw new TypeError("source must be a string");
   const narou = format === "narou";
   const aozora = format === "aozora";
-  const maxBase = narou ? 10 : finiteLimit(legacy?.maxBaseLength);
-  const maxReading = narou ? 10 : finiteLimit(legacy?.maxRubyLength);
-  const pairFits = (base, reading) => withinRubyLengthLimit(base,maxBase) &&
+  const maxBase = finiteLimit(legacy?.maxBaseLength);
+  const maxReading = finiteLimit(legacy?.maxRubyLength);
+  const pairFits = narou ? narouPairFits : (base, reading) => withinRubyLengthLimit(base,maxBase) &&
     withinRubyLengthLimit(reading,maxReading);
   const segments = [];
   const diagnostics = [];
@@ -295,7 +307,9 @@ function parse(source, format, legacy = null) {
       // Parentheses outside a possible ruby are ordinary text. Do not eat a
       // separate ruby inside an unrelated parenthetical expression.
       const suppressed = paren && explicit === i - 1;
-      const potential = !paren || suppressed || (runKind === "han" && runStart < i);
+      const potential = !paren || suppressed ||
+        (explicit !== null && explicit + 1 < i) ||
+        (runKind === "narou-base" && runStart < i);
       if (!potential) {
         runKind = null;
         runStart = next;
@@ -325,7 +339,7 @@ function parse(source, format, legacy = null) {
         reset(i);
         continue;
       }
-      let hasBar = !paren && explicit !== null;
+      let hasBar = explicit !== null;
       const reading = source.slice(readingStart, part.readingEnd);
       // JO accepts a strict implicit range first, then its optional loose
       // range. An unusable explicit range can fall back to an implicit one.
@@ -340,7 +354,7 @@ function parse(source, format, legacy = null) {
         hasBar=false;
       }
       let baseStart = hasBar ? explicit + 1 : runStart;
-      let implicitKindOK = aozora ? runKind !== null : runKind === "han";
+      let implicitKindOK = aozora ? runKind !== null : narou ? runKind === "narou-base" : runKind === "han";
       if (legacy && !hasBar && legacy.allowLooseImplicitBase === true &&
           (!implicitKindOK || !pairFits(source.slice(baseStart,start),reading))) {
         baseStart=looseStart;
@@ -372,7 +386,11 @@ function parse(source, format, legacy = null) {
       (runKind === "alphabet" && AOZORA_WORD_PUNCTUATION.test(c) &&
         next < source.length && AOZORA_ALPHABET.test(charAt(source, next)))
     );
-    extendRun(alphabet ? "alphabet" : baseKind(c, runKind), i);
+    const kind = baseKind(c, runKind);
+    // Do not allow the Aozora/JO iteration-mark class to leak into Narou.
+    // Mixed Latin/Han form a single implicit candidate.
+    const narouKind = c !== "々" && (kind === "han" || NAROU_LATIN.test(c)) ? "narou-base" : null;
+    extendRun(narou ? narouKind : alphabet ? "alphabet" : kind, i);
     if (legacy && LOOSE_BOUNDARY.test(c)) looseStart=next;
     i = next;
   }
@@ -452,5 +470,5 @@ export function convertNotation(result, target) {
   if (target !== "narou" && target !== "aozora") {
     throw new TypeError("target must be narou or aozora");
   }
-  return convertParsedNotation(result, target, target === "narou" ? parseNarou : parseAozora);
+  return convertParsedNotation(result, target, target === "narou" ? parseNarou : parseAozora, narouPairFits);
 }
