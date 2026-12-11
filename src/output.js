@@ -28,7 +28,7 @@ function signature(result) {
 
 // Canonical ordinary ruby output is explicit full-width bar syntax.
 // Conversion is transactional: no partial or lossy output on failure.
-export function convertParsedNotation(result,target,parseTarget) {
+export function convertParsedNotation(result,target,parseTarget,narouPairFits) {
   const diagnostics = [...result.diagnostics];
   const chunks = [];
   let failed = false;
@@ -57,8 +57,7 @@ export function convertParsedNotation(result,target,parseTarget) {
       diagnostics.push(diagnostic("target-gaiji-or-accent-unrepresentable",s.span));
       continue;
     }
-    if (target === "narou" && (Array.from(s.base).length > 10 ||
-        Array.from(s.reading).length > 10)) {
+    if (target === "narou" && !narouPairFits(s.base,s.reading)) {
       failed=true;
       diagnostics.push(diagnostic("target-length-limit",s.span));
       continue;
