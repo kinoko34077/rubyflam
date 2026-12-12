@@ -1,27 +1,28 @@
 export type Span = { start: number; end: number };
-export type TextSegment = { type: "text"; span: Span; raw: string };
+export type TextSegment = { type: "text"; span: Span; raw: string; display?: string };
 type MarkedFields = {
   span: Span; raw: string;
   baseSpan: Span; readingSpan: Span; base: string; reading: string;
   side: "default" | "left";
-  notation: "explicit" | "implicit" | "parentheses" | "annotation-reference" | "annotation-range";
+  notation: "explicit" | "implicit" | "parentheses" | "annotation-reference" | "annotation-range" | "pixiv" | "hash";
 };
 export type RubySegment = MarkedFields & {type: "ruby"};
 export type NoteSegment = MarkedFields & {type: "note"};
 export type MarkedSegment = RubySegment | NoteSegment;
-export type ParseFormat = "narou" | "aozora" | "legacy";
+export type ParseFormat = "generic" | "narou" | "aozora" | "legacy";
 export type ParseResult<F extends ParseFormat = ParseFormat> = {
   source: string; format: F;
   segments: (TextSegment | MarkedSegment)[];
   diagnostics: { code: string; span: Span }[];
 };
+export function parseRuby(source: string): ParseResult<"generic">;
 export function parseNarou(source: string): ParseResult<"narou">;
 export function parseAozora(source: string): ParseResult<"aozora">;
 export function restoreOriginal(result: ParseResult): string;
 
 export type OutputDiagnostic = {code: string; span: Span};
 export type ConversionResult = {
-  ok: boolean; format: "narou" | "aozora" | "legacy"; text: string; diagnostics: OutputDiagnostic[];
+  ok: boolean; format: ParseFormat; text: string; diagnostics: OutputDiagnostic[];
 };
 export function convertNotation(result: ParseResult, target: "narou" | "aozora"): ConversionResult;
 /** Signed CSS-pixel displacement from native ruby placement. */
