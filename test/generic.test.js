@@ -17,9 +17,9 @@ test("generic mixed syntax and exact UTF-16 source spans",()=>{
 });
 test("no fixed base or reading limits in generic, old limits retained",()=>{
  const base="漢".repeat(400),reading="あ".repeat(1000),source="｜"+base+"《"+reading+"》";
- const r=parseRuby(source);
+ const r=parseRuby(source,{maxBaseLength:0,maxRubyLength:0});
  assert.deepEqual(pairs(r),[[base,reading]]);
- assert.deepEqual(pairs(parseRuby(base+"《"+reading+"》")),[[base,reading]]);
+ assert.deepEqual(pairs(parseRuby(base+"《"+reading+"》",{maxBaseLength:0,maxRubyLength:0})),[[base,reading]]);
  assert.deepEqual(pairs(parseNarou(source)),[]);
  assert.equal(convertNotation(r,"narou").ok,false);
  assert.equal(convertNotation(r,"aozora").ok,true);

@@ -19,7 +19,16 @@ const result = parseNarou('｜漢字《かんじ》');
 Node 22以上で `npm test`。外部実行依存なし。`npm run build:classic` で同じ実装の同期classic scriptを生成可能。旧JO/TAR互換入口は [構文適合文書](docs/COMPATIBILITY.md) を参照。実装契約・確認済み範囲は [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) 。
 
 ## 汎用入口
-`parseRuby(source)` は親文字・読みの固定文字数上限を設けず、全半角縦線、角括弧・丸括弧・明示≪≫、青空文庫注記、pixiv rb、`#親文字__読み__#` を混在解析する。既存の `parseNarou`・`parseAozora`・旧JO互換は維持。普通の非仮名丸括弧は明示縦線がなければルビにしない。サイト固有の完全互換ではなく、汎用ルールの詳細は [構文適合文書](docs/COMPATIBILITY.md) 。
+`parseRuby(source, options?)` は既定で親文字・読み各60コードポイント（調査済みサイトの最大有限上限）とし、全半角縦線、角括弧・丸括弧・明示≪≫、青空文庫注記、pixiv rb、`#親文字__読み__#` を混在解析する。既存の `parseNarou`・`parseAozora`・旧JO互換は維持。普通の非仮名丸括弧は明示縦線がなければルビにしない。サイト固有の完全互換ではなく、汎用ルールの詳細は [構文適合文書](docs/COMPATIBILITY.md) 。
+
+```js
+parseRuby(text); // 各60文字
+parseRuby(text, {maxBaseLength:20, maxRubyLength:50});
+parseRuby(text, {maxBaseLength:0, maxRubyLength:0}); // 無制限
+parseRuby(text, {profile:"kakuyomu"});
+parseRuby(text, {profile:"narou", maxRubyLength:100});
+```
+`RUBY_PROFILES` は読み取り専用の既定値。個別指定は該当上限の文字種別例外も置換する。上限超過は切り詰めず原文保持。サイト別プリセットは確認済み規則の近似であり、未観測条件を完全互換とはしない。
 
 ## 目標
 - 小説家になろう公式のルビ挙動（明示／省略／括弧／抑制／長さ・文字種・無効入力）をテストで検証し、互換性を保証する。
@@ -49,6 +58,6 @@ Node 22以上で `npm test`。外部実行依存なし。`npm run build:classic`
 [MIT](LICENSE)（2026-12-09、所有者指定）。同期classic生成物にも同じ著作権表示・許諾文を含める。TypeScriptは開発時専用（Apache-2.0）、実行依存ゼロ。配布パッケージの内容は `npm run test:package` で非公開のローカルpack検証を行う。
 
 ## 簡易確認ページ
-`npm run build:playground` で `dist/rubyflam-check.html` を生成し、ブラウザで開く。単一HTMLで通信・インストール不要（生成にはNode 22以上が必要）。手入力、4解析モード（既定は汎用・無制限）、縦横書き、変換・警告・解析データを確認できる。入力は送信・保存しない。本家完全互換の証明ではない。GitHub Pages公開先: https://kinoko34077.github.io/rubyflam/ （公開の受入記録は #19）。
+`npm run build:playground` で `dist/rubyflam-check.html` を生成し、ブラウザで開く。単一HTMLで通信・インストール不要（生成にはNode 22以上が必要）。手入力、汎用・サイト別・旧互換モード、親文字/読みの任意上限（0で無制限）、縦横書き、変換・警告・解析データを確認できる。入力は送信・保存しない。本家完全互換の証明ではない。GitHub Pages公開先: https://kinoko34077.github.io/rubyflam/ （公開の受入記録は #19）。
 
 ルビの位置は `renderHtml(result, {rubyOffsetPx: -2})` で補正できる。CSS px単位、0はブラウザ標準、負は親文字側、正は外側。横書きと縦書き（vertical-rl）・左右ルビで共通。確認ページの距離入力から試せる。

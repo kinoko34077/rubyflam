@@ -155,9 +155,85 @@ function withinRubyLengthLimit(value, maxLength) {
 // The published example also establishes 20 kana characters in the
 // reading, beyond the general 10-character help limit. One rule serves
 // parsing and conversion; exact unobserved character boundaries remain provisional.
-function narouPairFits(base, reading) {
-  return withinRubyLengthLimit(base,10) &&
-    withinRubyLengthLimit(reading,NAROU_KANA.test(reading)?20:10);
+// All non-legacy modes use the same rule record and scanner. Unknown
+// site details are not invented; 60 is a protective local fallback.
+const STANDARD = Object.freeze({
+  maxBaseLength:60,maxRubyLength:60,maxKanaRubyLength:undefined,
+  maxAsciiBaseLength:undefined,maxAsciiRubyLength:undefined,
+  implicitBase:"none",implicitReading:"any",parentheses:"none",
+  angle:true,alternateAngle:false,pixiv:false,hash:false,annotations:false,
+  fullwidthBar:true,halfwidthBar:true,escapeAngle:false,escapeParentheses:"none",
+  symbols:"any"
+});
+const HAN_PROFILE={maxBaseLength:20,maxRubyLength:50,implicitBase:"han",escapeAngle:true};
+const profile=(overrides)=>Object.freeze({...STANDARD,...overrides});
+export const RUBY_PROFILES=Object.freeze({
+  generic:profile({implicitBase:"mixed",parentheses:"explicit-any",alternateAngle:true,
+    pixiv:true,hash:true,annotations:true,escapeAngle:true,escapeParentheses:"hide"}),
+  narou:profile({maxBaseLength:10,maxRubyLength:10,maxKanaRubyLength:20,
+    implicitBase:"narou",implicitReading:"kana",parentheses:"kana",
+    escapeParentheses:"preserve",symbols:"narou"}),
+  aozora:profile({maxBaseLength:0,maxRubyLength:0,implicitBase:"aozora",
+    annotations:true,halfwidthBar:false}),
+  kakuyomu:profile(HAN_PROFILE),
+  estar:profile(HAN_PROFILE),
+  noveldays:profile({...HAN_PROFILE,symbols:"noveldays"}),
+  novelup:profile({maxBaseLength:50,maxRubyLength:50,implicitBase:"han-ascii",
+    parentheses:"any",escapeAngle:true,escapeParentheses:"hide"}),
+  hameln:profile({maxBaseLength:20,maxRubyLength:20,maxAsciiBaseLength:60,maxAsciiRubyLength:60}),
+  pixiv:profile({angle:false,pixiv:true,fullwidthBar:false,halfwidthBar:false}),
+  note:profile({}),
+  novema:profile({})
+});
+const limitKeys=["maxBaseLength","maxRubyLength","maxKanaRubyLength","maxAsciiBaseLength","maxAsciiRubyLength"];
+const enumValues={implicitBase:["none","han","narou","han-ascii","aozora","mixed"],
+  implicitReading:["any","kana"],parentheses:["none","kana","explicit-any","any"],
+  escapeParentheses:["none","hide","preserve"],symbols:["any","narou","noveldays"]};
+const boolKeys=["angle","alternateAngle","pixiv","hash","annotations","fullwidthBar","halfwidthBar","escapeAngle"];
+function resolveRules(name,options={}){
+  if(!Object.hasOwn(RUBY_PROFILES,name)) throw new RangeError("unknown ruby profile: "+name);
+  const rules={...RUBY_PROFILES[name]};
+  // An explicit ordinary limit replaces the profile's conditional limits
+  // on that dimension; explicit conditional overrides may opt back in.
+  if(options.maxBaseLength!==undefined) rules.maxAsciiBaseLength=undefined;
+  if(options.maxRubyLength!==undefined){
+    rules.maxKanaRubyLength=undefined;rules.maxAsciiRubyLength=undefined;
+  }
+  for(const key of limitKeys){
+    const v=options[key];
+    if(v===undefined) continue;
+    if(!Number.isSafeInteger(v)||v<0) throw new RangeError(key+" must be a nonnegative safe integer");
+    rules[key]=v;
+  }
+  for(const [key,values] of Object.entries(enumValues)){
+    if(options[key]===undefined) continue;
+    if(!values.includes(options[key])) throw new RangeError("invalid "+key);
+    rules[key]=options[key];
+  }
+  for(const key of boolKeys){
+    if(options[key]===undefined) continue;
+    if(typeof options[key]!=="boolean") throw new TypeError(key+" must be boolean");
+    rules[key]=options[key];
+  }
+  return rules;
+}
+const asciiAlnum=/^[A-Za-z0-9]+$/u;
+function configuredPairFits(base,reading,rules){
+  const b=rules.maxAsciiBaseLength!==undefined && asciiAlnum.test(base) ?
+    rules.maxAsciiBaseLength : rules.maxBaseLength;
+  const r=rules.maxAsciiRubyLength!==undefined && asciiAlnum.test(reading) ?
+    rules.maxAsciiRubyLength : rules.maxKanaRubyLength!==undefined && NAROU_KANA.test(reading) ?
+    rules.maxKanaRubyLength : rules.maxRubyLength;
+  return withinRubyLengthLimit(base,b===0?null:b) &&
+    withinRubyLengthLimit(reading,r===0?null:r);
+}
+const narouPairFits=(base,reading)=>configuredPairFits(base,reading,RUBY_PROFILES.narou);
+function symbolsFit(base,reading,rules){
+  if(rules.symbols==="narou") return !/[&"<>]/u.test(base+reading);
+  // NOVEL DAYS lists 18 supported special characters; unlisted symbols
+  // are conservative rejections until the actual editor is observed.
+  if(rules.symbols==="noveldays") return /^[\p{L}\p{M}\p{N}・=＝\-&＆'%％!！?？@＠+＋]+$/u.test(base+reading);
+  return true;
 }
 
 function finiteLimit(value) {
@@ -175,15 +251,15 @@ export function inspectRubyPairLimits(base, ruby, options = {}) {
     baseWithinLimit, rubyWithinLimit, accepted:baseWithinLimit && rubyWithinLimit};
 }
 
-function parse(source, format, legacy = null) {
+function parse(source, format, legacy = null, rules = legacy ? null : resolveRules(format)) {
   if (typeof source !== "string") throw new TypeError("source must be a string");
-  const narou = format === "narou";
-  const generic = format === "generic";
-  const aozora = format === "aozora" || generic;
+  const generic = rules?.implicitBase === "mixed";
+  const aozora = rules?.annotations === true;
+  const alphabetScope = rules?.implicitBase === "aozora" || generic;
   const maxBase = finiteLimit(legacy?.maxBaseLength);
   const maxReading = finiteLimit(legacy?.maxRubyLength);
-  const pairFits = narou ? narouPairFits : (base, reading) => withinRubyLengthLimit(base,maxBase) &&
-    withinRubyLengthLimit(reading,maxReading);
+  const pairFits = legacy ? (base, reading) => withinRubyLengthLimit(base,maxBase) &&
+    withinRubyLengthLimit(reading,maxReading) : (base,reading)=>configuredPairFits(base,reading,rules);
   const segments = [];
   const diagnostics = [];
   let cursor = 0;
@@ -205,6 +281,15 @@ function parse(source, format, legacy = null) {
   };
   const note = (code, start, end) => diagnostics.push({code, span: span(start, end)});
   const emitMarked = (type, rawStart, end, baseStart, baseEnd, readingStart, readingEnd, side, notation) => {
+    // Tag and annotation entry points must obey the same limits as
+    // ordinary delimiter pairs. Reject the whole scope; never truncate.
+    if(rules){
+      const base=source.slice(baseStart,baseEnd), reading=source.slice(readingStart,readingEnd);
+      if(!pairFits(base,reading)||!symbolsFit(base,reading,rules)){
+        note(!pairFits(base,reading)?"length-limit":"unverified-symbol",rawStart,end);
+        return;
+      }
+    }
     emitText(rawStart);
     segments.push({
       type, span: span(rawStart, end), raw: source.slice(rawStart, end),
@@ -233,7 +318,7 @@ function parse(source, format, legacy = null) {
       i = next;
       continue;
     }
-    if (generic && (source.startsWith("[[rb:",i) || c === "#")) {
+    if (rules && ((rules.pixiv && source.startsWith("[[rb:",i)) || (rules.hash && c === "#"))) {
       const pixiv=source.startsWith("[[rb:",i);
       const tag=readGenericTag(source,i,pixiv);
       if (tag.b0 !== undefined) {
@@ -346,7 +431,7 @@ function parse(source, format, legacy = null) {
       continue;
     }
     const customOpen = legacy && source.startsWith(legacy.markers.open, i);
-    if (!customOpen && (c === "｜" || ((!aozora || generic) && c === "|"))) {
+    if (!customOpen && ((c === "｜" && (legacy || rules.fullwidthBar)) || (c === "|" && (legacy || rules.halfwidthBar)))) {
       explicit = i;
       runKind = null;
       runStart = next;
@@ -354,9 +439,12 @@ function parse(source, format, legacy = null) {
       i = next;
       continue;
     }
-    const paren = (narou || generic) && (c === "(" || c === "（");
-    const alternateAngle = generic && c === "≪" && explicit !== null;
-    if (generic && explicit === i-1 && (paren || c === "《" || alternateAngle)) {
+    const paren = rules && rules.parentheses!=="none" && (c === "(" || c === "（");
+    const alternateAngle = rules?.alternateAngle && c === "≪" && explicit !== null;
+    const angle = rules?.angle && c === "《";
+    const hideEscape = (paren && rules.escapeParentheses==="hide") ||
+      ((angle || alternateAngle) && rules.escapeAngle);
+    if (hideEscape && explicit === i-1) {
       // Escape only the opener, or the whole balanced expression if present.
       // Raw source remains reversible; the escape bar is not displayed.
       const close = c === "《" ? "》" : c === "≪" ? "≫" : c === "(" ? ")" : "）";
@@ -366,7 +454,7 @@ function parse(source, format, legacy = null) {
       segments.push({type:"text",span:span(explicit,end),raw:source.slice(explicit,end),display:source.slice(i,end)});
       cursor=end;i=end;reset(i);continue;
     }
-    if(generic && source.startsWith("《《",i)){
+    if(rules && rules.angle && format!=="narou" && format!=="aozora" && source.startsWith("《《",i)){
       // Emphasis is not ruby. Preserve the syntax as literal text and do
       // not consume an adjacent independent ruby.
       let end=i+2;
@@ -375,16 +463,16 @@ function parse(source, format, legacy = null) {
       if(source.startsWith("》》",end)) end+=2;
       i=end;reset(i);continue;
     }
-    if (legacy ? customOpen : c === "《" || alternateAngle || paren) {
+    if (legacy ? customOpen : angle || alternateAngle || paren) {
       const open = legacy ? legacy.markers.open : c;
       const close = legacy ? legacy.markers.close : c === "《" ? "》" : c === "≪" ? "≫" : c === "(" ? ")" : "）";
       const readingStart = i + open.length;
       // Parentheses outside a possible ruby are ordinary text. Do not eat a
       // separate ruby inside an unrelated parenthetical expression.
-      const suppressed = paren && explicit === i - 1;
+      const suppressed = paren && rules.escapeParentheses==="preserve" && explicit === i - 1;
       const potential = !paren || suppressed ||
         (explicit !== null && explicit + 1 < i) ||
-        ((runKind === "narou-base" || generic && runKind === "generic-base") && runStart < i);
+        (runKind !== null && runStart < i && (rules?.implicitBase!=="mixed" || runKind==="generic-base"));
       if (!potential) {
         runKind = null;
         runStart = next;
@@ -394,7 +482,7 @@ function parse(source, format, legacy = null) {
       const part = readDelimited(source, i, open, close, aozora, !!legacy);
       const start = i;
       if (paren && !suppressed && (part.readingEnd === null || part.nested ||
-          !(generic && explicit !== null && explicit+1<i) && !NAROU_KANA.test(source.slice(next, part.readingEnd)))) {
+          rules.parentheses!=="any" && !(rules.parentheses==="explicit-any" && explicit !== null && explicit+1<i) && !NAROU_KANA.test(source.slice(next, part.readingEnd)))) {
         // This is ordinary parenthetical prose, not a ruby candidate.
         // Resume inside it so an independently valid ruby is not swallowed.
         extendRun(null, i);
@@ -429,7 +517,7 @@ function parse(source, format, legacy = null) {
         hasBar=false;
       }
       let baseStart = hasBar ? explicit + 1 : runStart;
-      let implicitKindOK = aozora ? runKind !== null : narou ? runKind === "narou-base" : runKind === "han";
+      let implicitKindOK = legacy ? runKind === "han" : runKind !== null && rules.implicitBase!=="none";
       if (legacy && !hasBar && legacy.allowLooseImplicitBase === true &&
           (!implicitKindOK || !pairFits(source.slice(baseStart,start),reading))) {
         baseStart=looseStart;
@@ -438,15 +526,15 @@ function parse(source, format, legacy = null) {
       const rawStart = hasBar ? explicit : baseStart;
       const base = source.slice(baseStart, start);
       const validBase = hasBar || implicitKindOK;
-      const validReading = aozora || hasBar || (legacy ? LEGACY_KANA.test(reading.trim()) : NAROU_KANA.test(reading));
+      const validReading = hasBar || (legacy ? LEGACY_KANA.test(reading.trim()) : rules.implicitReading==="any" || NAROU_KANA.test(reading));
       const withinLimit = pairFits(base, reading);
       // Narou's help warns about these characters but does not specify all
       // acceptance cases. Do not silently truncate or claim exact parity.
-      const ambiguousSymbols = narou && /[&"<>]/u.test(base + reading);
+      const ambiguousSymbols = rules && !symbolsFit(base,reading,rules);
       if (validBase && base.length && reading.length && validReading && withinLimit && !ambiguousSymbols) {
         emitMarked("ruby", rawStart, part.end, baseStart, start, readingStart, part.readingEnd,
           "default", paren ? "parentheses" : hasBar ? "explicit" : "implicit");
-      } else if (!paren) {
+      } else if (!paren || (rules && !withinLimit)) {
         const code = ambiguousSymbols ? "unverified-symbol" :
           !withinLimit ? "length-limit" : "unrecognized-ruby";
         note(code, hasBar ? explicit : start, part.end);
@@ -456,7 +544,7 @@ function parse(source, format, legacy = null) {
       continue;
     }
     // Iterate by code point, but retain source indices in UTF-16 units.
-    const alphabet = aozora && (
+    const alphabet = alphabetScope && (
       AOZORA_ALPHABET.test(c) ||
       (runKind === "alphabet" && AOZORA_WORD_PUNCTUATION.test(c) &&
         next < source.length && AOZORA_ALPHABET.test(charAt(source, next)))
@@ -469,7 +557,12 @@ function parse(source, format, legacy = null) {
       (runKind === "generic-base" && AOZORA_WORD_PUNCTUATION.test(c) &&
         /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}0-9０-９]$/u.test(source.slice(Math.max(0,i-2),i)) &&
         next<source.length && AOZORA_ALPHABET.test(charAt(source,next)))) ? "generic-base" : alphabet ? "alphabet" : kind;
-    extendRun(narou ? narouKind : genericKind, i);
+    const mode=rules?.implicitBase;
+    const hanAscii=kind==="han" || /[A-Za-z0-9]/u.test(c);
+    extendRun(legacy ? kind : mode==="narou" ? narouKind :
+      mode==="han" ? (kind==="han"?"han":null) :
+      mode==="han-ascii" ? (hanAscii?"han-ascii":null) :
+      mode==="none" ? null : genericKind, i);
     if (legacy && LOOSE_BOUNDARY.test(c)) looseStart=next;
     i = next;
   }
@@ -478,17 +571,18 @@ function parse(source, format, legacy = null) {
   return { source, format, segments, diagnostics };
 }
 
-// General-purpose union, independent of site-specific limits.
-export function parseRuby(source) {
-  return parse(source, "generic");
+// Shared public entry: defaults, then profile, then explicit overrides.
+export function parseRuby(source,options={}) {
+  const name=options.profile ?? "generic";
+  return parse(source,name,null,resolveRules(name,options));
 }
 
 export function parseNarou(source) {
-  return parse(source, "narou");
+  return parseRuby(source,{profile:"narou"});
 }
 
 export function parseAozora(source) {
-  return parse(source, "aozora");
+  return parseRuby(source,{profile:"aozora"});
 }
 
 // Explicit compatibility profile for the real JO/TAR caller contracts.

@@ -9,7 +9,10 @@ import type { ParseResult, Span, RubySegment, NoteSegment, LegacySegment, Conver
 const n: ParseResult<"narou"> = parseNarou("漢字《かんじ》");
 const a: ParseResult<"aozora"> = parseAozora("漢字《かんじ》");
 const l: ParseResult<"legacy"> = parseLegacyRuby("漢字[かんじ]",{open:"[",close:"]"});
-const g: ParseResult<"generic"> = parseRuby("[[rb:漢字 > English]]");
+const g: ParseResult<"generic"> = parseRuby("[[rb:漢字 > English]]",{maxBaseLength:0});
+const k: ParseResult<"kakuyomu"> = parseRuby("漢字《English》",{profile:"kakuyomu",maxRubyLength:0});
+// @ts-expect-error profile names are closed
+parseRuby("字",{profile:"unknown"});
 for(const result of [n,a,l,g]){
   const restored: string = restoreOriginal(result);
   const conversion: ConversionResult = convertNotation(result,"aozora");

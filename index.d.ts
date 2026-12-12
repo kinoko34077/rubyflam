@@ -9,13 +9,29 @@ type MarkedFields = {
 export type RubySegment = MarkedFields & {type: "ruby"};
 export type NoteSegment = MarkedFields & {type: "note"};
 export type MarkedSegment = RubySegment | NoteSegment;
-export type ParseFormat = "generic" | "narou" | "aozora" | "legacy";
+export type RubyProfile = "generic" | "narou" | "aozora" | "kakuyomu" | "estar" | "noveldays" | "novelup" | "hameln" | "pixiv" | "note" | "novema";
+export type ParseFormat = RubyProfile | "legacy";
+export type RubyRules = {
+  maxBaseLength: number; maxRubyLength: number;
+  maxKanaRubyLength?: number; maxAsciiBaseLength?: number; maxAsciiRubyLength?: number;
+  implicitBase: "none" | "han" | "narou" | "han-ascii" | "aozora" | "mixed";
+  implicitReading: "any" | "kana";
+  parentheses: "none" | "kana" | "explicit-any" | "any";
+  angle: boolean; alternateAngle: boolean; pixiv: boolean; hash: boolean; annotations: boolean;
+  fullwidthBar: boolean; halfwidthBar: boolean; escapeAngle: boolean;
+  escapeParentheses: "none" | "hide" | "preserve";
+  symbols: "any" | "narou" | "noveldays";
+};
+export type RubyOptions<F extends RubyProfile = RubyProfile> = Partial<RubyRules> & {profile?: F};
+export const RUBY_PROFILES: Readonly<Record<RubyProfile,Readonly<RubyRules>>>;
 export type ParseResult<F extends ParseFormat = ParseFormat> = {
   source: string; format: F;
   segments: (TextSegment | MarkedSegment)[];
   diagnostics: { code: string; span: Span }[];
 };
-export function parseRuby(source: string): ParseResult<"generic">;
+export function parseRuby(source: string, options?: RubyOptions<"generic">): ParseResult<"generic">;
+export function parseRuby<F extends RubyProfile>(source: string, options: RubyOptions<F> & {profile:F}): ParseResult<F>;
+export function parseRuby(source: string, options: RubyOptions): ParseResult<RubyProfile>;
 export function parseNarou(source: string): ParseResult<"narou">;
 export function parseAozora(source: string): ParseResult<"aozora">;
 export function restoreOriginal(result: ParseResult): string;

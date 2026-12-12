@@ -43,18 +43,17 @@ summary{cursor:pointer;padding:8px 0;font-weight:600}
 <p class="muted">手入力で現行ライブラリを確認できます。入力は送信・保存されません。本家の完全互換は未確認です。</p>
 <div class="controls">
 <label for="mode">入力形式</label>
-<select id="mode"><option value="generic">汎用（無制限・混在記法）</option><option value="narou">小説家になろう</option><option value="aozora">青空文庫</option><option value="legacy">旧JO互換（任意区切り）</option></select>
+<select id="mode"><option value="generic">汎用（混在記法）</option><option value="narou">小説家になろう</option><option value="aozora">青空文庫</option><option value="kakuyomu">カクヨム</option><option value="estar">エブリスタ</option><option value="noveldays">NOVEL DAYS</option><option value="novelup">ノベルアップ＋</option><option value="hameln">ハーメルン</option><option value="pixiv">pixiv</option><option value="note">note</option><option value="novema">ノベマ！</option><option value="legacy">旧JO互換（任意区切り）</option></select>
 <label for="writing">表示</label>
 <select id="writing"><option value="horizontal">横書き</option><option value="vertical">縦書き</option></select>
 <label for="offset">ルビ距離補正 (px)</label>
 <input id="offset" type="number" step="0.5" value="-2" style="width:6em">
 <span class="muted">負：近づく / 0：標準 / 正：離れる</span>
 </div>
+<div class="controls"><label>親文字上限 <input id="maxbase" type="number" min="0" step="1" style="width:6em"></label><label>読み上限 <input id="maxreading" type="number" min="0" step="1" style="width:6em"></label><span class="muted">空欄：プリセット既定 / 0：無制限</span></div>
 <div id="legacy" hidden>
 <label>開始 <input id="open" type="text" value="《"></label>
 <label>終了 <input id="close" type="text" value="》"></label>
-<label>親文字上限 <input id="maxbase" type="number" min="1" placeholder="なし"></label>
-<label>読み上限 <input id="maxreading" type="number" min="1" placeholder="なし"></label>
 <label><input id="loose" type="checkbox"> 緩い親文字認識</label>
 </div>
 <div class="grid">
@@ -86,14 +85,19 @@ const examples={
  aozora:"青空文庫《あおぞらぶんこ》［＃「青空文庫」の左に「aozora」のルビ］\n誤字［＃「字」に「ママ」の注記］",
  legacy:"｜漢字《かんじ》と学校《がっこう》。\nかな交じり《かなまじり》"
 };
-function number(id){const n=el(id).valueAsNumber;return Number.isFinite(n)&&n>0?n:undefined}
+function number(id){return el(id).value===""?undefined:el(id).valueAsNumber}
 function update(){
  const source=el("source").value,mode=el("mode").value;
  el("legacy").hidden=mode!=="legacy";
  el("preview").classList.toggle("vertical",el("writing").value==="vertical");
  try{
   const api=globalThis.Rubyflam;
-  const result=mode==="generic"?api.parseRuby(source):mode==="narou"?api.parseNarou(source):mode==="aozora"?api.parseAozora(source):api.parseLegacyRuby(source,{open:el("open").value,close:el("close").value},{maxBaseLength:number("maxbase"),maxRubyLength:number("maxreading"),allowLooseImplicitBase:el("loose").checked});
+  const rules=api.RUBY_PROFILES[mode];
+  for(const [id,key] of [["maxbase","maxBaseLength"],["maxreading","maxRubyLength"]]){
+   el(id).placeholder=rules?String(rules[key]):"0";
+  }
+  const limits={maxBaseLength:number("maxbase"),maxRubyLength:number("maxreading")};
+  const result=mode==="legacy"?api.parseLegacyRuby(source,{open:el("open").value,close:el("close").value},{...limits,allowLooseImplicitBase:el("loose").checked}):api.parseRuby(source,{profile:mode,...limits});
   const offset=el("offset").valueAsNumber;
   const rendered=api.renderHtml(result,{rubyOffsetPx:Number.isFinite(offset)?offset:0}),original=api.restoreOriginal(result);
   el("preview").innerHTML=rendered.html;
@@ -120,7 +124,7 @@ function update(){
 }
 for(const id of ["source","open","close","maxbase","maxreading","offset"])el(id).addEventListener("input",update);
 for(const id of ["mode","writing","loose"])el(id).addEventListener("change",update);
-el("example").addEventListener("click",()=>{el("source").value=examples[el("mode").value];update();el("source").focus()});
+el("example").addEventListener("click",()=>{el("source").value=examples[el("mode").value]??(el("mode").value==="pixiv"?"[[rb:漢字 > かんじ]]":examples.narou);update();el("source").focus()});
 el("clear").addEventListener("click",()=>{el("source").value="";update();el("source").focus()});
 update();
 </script>
