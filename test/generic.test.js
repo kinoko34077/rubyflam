@@ -54,3 +54,12 @@ test("long malformed opener run retains source and does not swallow next valid t
  assert.deepEqual(pairs(r),[["字","じ"]]);
  assert.deepEqual(pairs(parseLegacyRuby("[[rb:字 > じ]]")),[]);
 });
+
+test("generic recognizes explicit alternate brackets but not mathematical inequalities or ambiguous hash emphasis",()=>{
+ const source="｜文字≪もじ≫・A≪B≫・#強調__・__#・[[rb:字 > じ]]";
+ const r=parseRuby(source);
+ assert.deepEqual(pairs(r),[["文字","もじ"],["字","じ"]]);
+ assert.equal(restoreOriginal(r),source);
+ assert.ok(renderHtml(r).html.includes("A≪B≫・#強調__・__#"));
+ assert.ok(r.diagnostics.some(d=>d.code==="ambiguous-emphasis-tag"));
+});

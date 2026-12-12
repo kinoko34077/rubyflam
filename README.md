@@ -19,7 +19,7 @@ const result = parseNarou('｜漢字《かんじ》');
 Node 22以上で `npm test`。外部実行依存なし。`npm run build:classic` で同じ実装の同期classic scriptを生成可能。旧JO/TAR互換入口は [構文適合文書](docs/COMPATIBILITY.md) を参照。実装契約・確認済み範囲は [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) 。
 
 ## 汎用入口
-`parseRuby(source)` は親文字・読みの固定文字数上限を設けず、全半角縦線、角括弧・丸括弧、青空文庫注記、pixiv rb、`#親文字__読み__#` を混在解析する。既存の `parseNarou`・`parseAozora`・旧JO互換は維持。普通の非仮名丸括弧は明示縦線がなければルビにしない。サイト固有の完全互換ではなく、汎用ルールの詳細は [構文適合文書](docs/COMPATIBILITY.md) 。
+`parseRuby(source)` は親文字・読みの固定文字数上限を設けず、全半角縦線、角括弧・丸括弧・明示≪≫、青空文庫注記、pixiv rb、`#親文字__読み__#` を混在解析する。既存の `parseNarou`・`parseAozora`・旧JO互換は維持。普通の非仮名丸括弧は明示縦線がなければルビにしない。サイト固有の完全互換ではなく、汎用ルールの詳細は [構文適合文書](docs/COMPATIBILITY.md) 。
 
 ## 目標
 - 小説家になろう公式のルビ挙動（明示／省略／括弧／抑制／長さ・文字種・無効入力）をテストで検証し、互換性を保証する。

@@ -237,6 +237,12 @@ function parse(source, format, legacy = null) {
       const pixiv=source.startsWith("[[rb:",i);
       const tag=readGenericTag(source,i,pixiv);
       if (tag.b0 !== undefined) {
+        // The hash form with a single middle dot is also used for emphasis.
+        // Do not silently reinterpret this conflicting meaning as ruby.
+        if (!pixiv && source.slice(tag.r0,tag.r1)==="・") {
+          note("ambiguous-emphasis-tag",i,tag.end);
+          i=tag.end;reset(i);continue;
+        }
         emitMarked("ruby",i,tag.end,tag.b0,tag.b1,tag.r0,tag.r1,"default",pixiv?"pixiv":"hash");
         i=tag.end;reset(i);continue;
       }
@@ -349,10 +355,11 @@ function parse(source, format, legacy = null) {
       continue;
     }
     const paren = (narou || generic) && (c === "(" || c === "（");
-    if (generic && explicit === i-1 && (paren || c === "《")) {
+    const alternateAngle = generic && c === "≪" && explicit !== null;
+    if (generic && explicit === i-1 && (paren || c === "《" || alternateAngle)) {
       // Escape only the opener, or the whole balanced expression if present.
       // Raw source remains reversible; the escape bar is not displayed.
-      const close = c === "《" ? "》" : c === "(" ? ")" : "）";
+      const close = c === "《" ? "》" : c === "≪" ? "≫" : c === "(" ? ")" : "）";
       const part=readDelimited(source,i,c,close,true);
       const end=part.readingEnd !== null && !part.nested ? part.end : next;
       emitText(explicit);
@@ -368,9 +375,9 @@ function parse(source, format, legacy = null) {
       if(source.startsWith("》》",end)) end+=2;
       i=end;reset(i);continue;
     }
-    if (legacy ? customOpen : c === "《" || paren) {
+    if (legacy ? customOpen : c === "《" || alternateAngle || paren) {
       const open = legacy ? legacy.markers.open : c;
-      const close = legacy ? legacy.markers.close : c === "《" ? "》" : c === "(" ? ")" : "）";
+      const close = legacy ? legacy.markers.close : c === "《" ? "》" : c === "≪" ? "≫" : c === "(" ? ")" : "）";
       const readingStart = i + open.length;
       // Parentheses outside a possible ruby are ordinary text. Do not eat a
       // separate ruby inside an unrelated parenthetical expression.
