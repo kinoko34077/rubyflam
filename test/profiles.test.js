@@ -28,7 +28,7 @@ test("over-limit tags and annotations preserve source without shorter retry",()=
  for(const source of ["[[rb:漢字 > かんじ]]","#漢字__かんじ__#","漢字《かんじ》","｜漢字（かんじ）","｜漢字≪かんじ≫","漢字［＃「漢字」の左に「かんじ」のルビ］","［＃左にルビ付き］漢字［＃左に「かんじ」のルビ付き終わり］"]){
   const r=check(source,{maxBaseLength:1},[]);
   assert.ok(r.diagnostics.some(d=>d.code==="length-limit"),source);
-  assert.equal(renderHtml(r).html,source);
+  assert.equal(renderHtml(r).html,source.replaceAll(">","&gt;"));
   check(source,{maxBaseLength:0,maxRubyLength:0},[["漢字","かんじ"]]);
  }
 });
