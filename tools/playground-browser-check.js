@@ -16,7 +16,13 @@
   assert(get("aozora").value==="｜山田《やまだ》","変換");
   assert(get("original").textContent==="｜山田《やまだ》","原文");
   input("source","[[rb:漢字 > English]]｜"+"漢".repeat(80)+"《"+"あ".repeat(100)+"》");
+  assert(get("preview").querySelectorAll("rt").length===1,"既定上限");
+  input("maxbase","0");input("maxreading","0");
   assert(get("preview").querySelectorAll("rt").length===2,"汎用混在・無制限");
+  input("maxbase","");input("maxreading","");
+  input("mode","kakuyomu","change");input("source","漢字《English》・ABC《えー》・漢字（かんじ）");
+  assert(get("preview").querySelectorAll("rt").length===1,"カクヨムプリセット");
+  input("mode","generic","change");
   input("source","漢字｜《よみ》");
   assert(get("preview").textContent==="漢字《よみ》","抑制表示");
   input("mode","aozora","change");get("example").click();

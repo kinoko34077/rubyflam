@@ -43,7 +43,7 @@ export function convertParsedNotation(result,target,parseTarget,narouPairFits) {
     const ordinary = s.type === "ruby" && s.side === "default" &&
       s.notation !== "annotation-reference" && s.notation !== "annotation-range";
     if (!ordinary) {
-      if ((target === result.format || result.format === "generic") && target === "aozora") {
+      if (target === "aozora") {
         chunks.push(s.raw);
       } else {
         failed=true;
