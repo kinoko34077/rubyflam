@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseRuby,parseNarou,parseAozora,restoreOriginal,renderHtml,RUBY_PROFILES} from "rubyflam";
+import {parseRuby,parseNarou,parseAozora,restoreOriginal,renderHtml,convertNotation,RUBY_PROFILES} from "rubyflam";
 const pairs=r=>r.segments.filter(s=>s.type==="ruby").map(s=>[s.base,s.reading]);
 function check(source,options,want){
  const r=parseRuby(source,options);
@@ -82,4 +82,12 @@ test("remaining presets and explicit rule overrides",()=>{
   assert.deepEqual(parseRuby(source,{profile:"narou"}),parseNarou(source));
   assert.deepEqual(parseRuby(source,{profile:"aozora"}),parseAozora(source));
  }
+});
+
+test("custom enabled annotation rules use the same semantic output path",()=>{
+ const source="漢字［＃「漢字」の左に「かんじ」のルビ］";
+ const r=check(source,{profile:"kakuyomu",annotations:true},[["漢字","かんじ"]]);
+ assert.equal(convertNotation(r,"aozora").ok,true);
+ assert.equal(convertNotation(r,"narou").ok,false);
+ assert.ok(renderHtml(r).html.includes("ruby-position:under"));
 });
