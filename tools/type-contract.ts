@@ -1,6 +1,6 @@
 // TypeScript consumer self-reference: no copied implementation or runtime dependency.
 import {
-  parseNarou, parseAozora, parseLegacyRuby, parseRubySegments, parseRenderableRubySegments,
+  parseRuby, parseNarou, parseAozora, parseLegacyRuby, parseRubySegments, parseRenderableRubySegments,
   DEFAULT_RUBY_MARKERS, inspectRubyPairLimits, normalizeNarouRubyText, hasRubySegments,
   restoreOriginal, convertNotation, renderHtml
 } from "rubyflam";
@@ -9,7 +9,8 @@ import type { ParseResult, Span, RubySegment, NoteSegment, LegacySegment, Conver
 const n: ParseResult<"narou"> = parseNarou("漢字《かんじ》");
 const a: ParseResult<"aozora"> = parseAozora("漢字《かんじ》");
 const l: ParseResult<"legacy"> = parseLegacyRuby("漢字[かんじ]",{open:"[",close:"]"});
-for(const result of [n,a,l]){
+const g: ParseResult<"generic"> = parseRuby("[[rb:漢字 > English]]");
+for(const result of [n,a,l,g]){
   const restored: string = restoreOriginal(result);
   const conversion: ConversionResult = convertNotation(result,"aozora");
   const html: string = renderHtml(result).html;

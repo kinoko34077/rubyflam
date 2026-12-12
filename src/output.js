@@ -16,8 +16,8 @@ function signature(result) {
   for (const s of result.segments) {
     if (s.type === "text") {
       const previous=parts.at(-1);
-      if (previous?.[0] === "text") previous[1] += s.raw;
-      else parts.push(["text",s.raw]);
+      if (previous?.[0] === "text") previous[1] += s.display ?? s.raw;
+      else parts.push(["text",s.display ?? s.raw]);
     } else {
       parts.push([s.type,s.side,s.base,s.reading,
         s.notation === "annotation-reference" ? "reference" : "inline"]);
@@ -35,7 +35,7 @@ export function convertParsedNotation(result,target,parseTarget,narouPairFits) {
   for (const s of result.segments) {
     if (s.type === "text") {
       chunks.push(s.raw);
-      if (result.format === "aozora" && target === "narou" && aozoraMarkup(s.raw)) {
+      if ((result.format === "aozora" || result.format === "generic") && target === "narou" && aozoraMarkup(s.raw)) {
         diagnostics.push(diagnostic("non-ruby-markup-preserved",s.span));
       }
       continue;
@@ -43,7 +43,7 @@ export function convertParsedNotation(result,target,parseTarget,narouPairFits) {
     const ordinary = s.type === "ruby" && s.side === "default" &&
       s.notation !== "annotation-reference" && s.notation !== "annotation-range";
     if (!ordinary) {
-      if (target === result.format && target === "aozora") {
+      if ((target === result.format || result.format === "generic") && target === "aozora") {
         chunks.push(s.raw);
       } else {
         failed=true;
@@ -51,7 +51,7 @@ export function convertParsedNotation(result,target,parseTarget,narouPairFits) {
       }
       continue;
     }
-    if (target === "narou" && result.format === "aozora" &&
+    if (target === "narou" && (result.format === "aozora" || result.format === "generic") &&
         (aozoraMarkup(s.base) || aozoraMarkup(s.reading))) {
       failed=true;
       diagnostics.push(diagnostic("target-gaiji-or-accent-unrepresentable",s.span));
@@ -85,7 +85,7 @@ function displayUnits(result,diagnostics) {
   const units=[];
   for(const s of result.segments) {
     if(s.type==="text") {
-      units.push({kind:"text",raw:s.raw,span:s.span});
+      units.push({kind:"text",raw:s.display ?? s.raw,span:s.span});
       continue;
     }
     if(s.notation!=="annotation-reference") {
@@ -135,7 +135,7 @@ export function renderHtml(result, options = {}) {
     let html=escapeHtml(unit.base);
     const hasLeft=unit.marks.some(mark=>mark.side==="left");
     for(const s of unit.marks) {
-      if(result.format==="aozora" && (aozoraMarkup(s.base)||aozoraMarkup(s.reading))) {
+      if((result.format==="aozora" || result.format==="generic") && (aozoraMarkup(s.base)||aozoraMarkup(s.reading))) {
         diagnostics.push(diagnostic("render-unresolved-aozora-markup",s.span));
       }
       const note=s.type==="note"?' data-rubyflam-kind="note"':"";

@@ -111,6 +111,39 @@ function readDelimited(source, at, open, close, aozora = false, legacy = false) 
   return { end: i, readingEnd: null, nested };
 }
 
+// Self-contained explicit tags have unambiguous scope. Scan only until the
+// next opener, closer or line boundary, including on malformed input.
+function readGenericTag(source, at, pixiv) {
+  const open = pixiv ? "[[rb:" : "#";
+  const close = pixiv ? "]]" : "#";
+  const sep = pixiv ? ">" : "__";
+  const start = at + open.length;
+  let i = start, split = -1, extra = false;
+  while (i < source.length) {
+    if (LINE_BREAK.test(source[i])) break;
+    if (source.startsWith(close, i)) {
+      const stop = pixiv ? i : i - 2;
+      const end = i + close.length;
+      if (split < 0 || extra || (!pixiv && source.slice(stop,i) !== "__")) return {end:pixiv?end:i};
+      let b0=start,b1=split,r0=split+sep.length,r1=stop;
+      if(pixiv){
+        while(b0<b1 && /\s/u.test(source[b0])) b0++;
+        while(b1>b0 && /\s/u.test(source[b1-1])) b1--;
+        while(r0<r1 && /\s/u.test(source[r0])) r0++;
+        while(r1>r0 && /\s/u.test(source[r1-1])) r1--;
+      }
+      return b0<b1 && r0<r1 ? {end,b0,b1,r0,r1} : {end:pixiv?end:i};
+    }
+    if (pixiv && source.startsWith(open,i)) break;
+    if (source.startsWith(sep,i)) {
+      if(split<0) split=i;
+      else if(pixiv || !source.startsWith("__#",i)) extra=true;
+      i+=sep.length;
+    }else i+=charAt(source,i).length;
+  }
+  return {end:pixiv?i:at+1};
+}
+
 function withinRubyLengthLimit(value, maxLength) {
   if (!value.length) return false;
   if (maxLength === null) return true;
@@ -145,7 +178,8 @@ export function inspectRubyPairLimits(base, ruby, options = {}) {
 function parse(source, format, legacy = null) {
   if (typeof source !== "string") throw new TypeError("source must be a string");
   const narou = format === "narou";
-  const aozora = format === "aozora";
+  const generic = format === "generic";
+  const aozora = format === "aozora" || generic;
   const maxBase = finiteLimit(legacy?.maxBaseLength);
   const maxReading = finiteLimit(legacy?.maxRubyLength);
   const pairFits = narou ? narouPairFits : (base, reading) => withinRubyLengthLimit(base,maxBase) &&
@@ -181,6 +215,7 @@ function parse(source, format, legacy = null) {
     cursor = end;
   };
   const extendRun = (kind, start) => {
+    if (generic && (kind === "han" || kind === "alphabet" || kind === "latin")) kind="generic-base";
     if (!kind || kind !== runKind) runStart = start;
     runKind = kind;
   };
@@ -197,6 +232,20 @@ function parse(source, format, legacy = null) {
       }else reset(next);
       i = next;
       continue;
+    }
+    if (generic && (source.startsWith("[[rb:",i) || c === "#")) {
+      const pixiv=source.startsWith("[[rb:",i);
+      const tag=readGenericTag(source,i,pixiv);
+      if (tag.b0 !== undefined) {
+        emitMarked("ruby",i,tag.end,tag.b0,tag.b1,tag.r0,tag.r1,"default",pixiv?"pixiv":"hash");
+        i=tag.end;reset(i);continue;
+      }
+      if(pixiv){
+        note("unrecognized-ruby-tag",i,tag.end);
+        i=tag.end;reset(i);continue;
+      }
+      // A hash is common ordinary text. Do not consume unrelated markup
+      // when the whole tag is not recognized.
     }
     if (aozora && source.startsWith("※［＃", i)) {
       const a = readAnnotation(source, i + 1);
@@ -291,7 +340,7 @@ function parse(source, format, legacy = null) {
       continue;
     }
     const customOpen = legacy && source.startsWith(legacy.markers.open, i);
-    if (!customOpen && (c === "｜" || (!aozora && c === "|"))) {
+    if (!customOpen && (c === "｜" || ((!aozora || generic) && c === "|"))) {
       explicit = i;
       runKind = null;
       runStart = next;
@@ -299,7 +348,26 @@ function parse(source, format, legacy = null) {
       i = next;
       continue;
     }
-    const paren = narou && (c === "(" || c === "（");
+    const paren = (narou || generic) && (c === "(" || c === "（");
+    if (generic && explicit === i-1 && (paren || c === "《")) {
+      // Escape only the opener, or the whole balanced expression if present.
+      // Raw source remains reversible; the escape bar is not displayed.
+      const close = c === "《" ? "》" : c === "(" ? ")" : "）";
+      const part=readDelimited(source,i,c,close,true);
+      const end=part.readingEnd !== null && !part.nested ? part.end : next;
+      emitText(explicit);
+      segments.push({type:"text",span:span(explicit,end),raw:source.slice(explicit,end),display:source.slice(i,end)});
+      cursor=end;i=end;reset(i);continue;
+    }
+    if(generic && source.startsWith("《《",i)){
+      // Emphasis is not ruby. Preserve the syntax as literal text and do
+      // not consume an adjacent independent ruby.
+      let end=i+2;
+      while(end<source.length && !LINE_BREAK.test(source[end]) &&
+          !source.startsWith("》》",end) && !source.startsWith("《《",end)) end+=charAt(source,end).length;
+      if(source.startsWith("》》",end)) end+=2;
+      i=end;reset(i);continue;
+    }
     if (legacy ? customOpen : c === "《" || paren) {
       const open = legacy ? legacy.markers.open : c;
       const close = legacy ? legacy.markers.close : c === "《" ? "》" : c === "(" ? ")" : "）";
@@ -309,7 +377,7 @@ function parse(source, format, legacy = null) {
       const suppressed = paren && explicit === i - 1;
       const potential = !paren || suppressed ||
         (explicit !== null && explicit + 1 < i) ||
-        (runKind === "narou-base" && runStart < i);
+        ((runKind === "narou-base" || generic && runKind === "generic-base") && runStart < i);
       if (!potential) {
         runKind = null;
         runStart = next;
@@ -319,7 +387,7 @@ function parse(source, format, legacy = null) {
       const part = readDelimited(source, i, open, close, aozora, !!legacy);
       const start = i;
       if (paren && !suppressed && (part.readingEnd === null || part.nested ||
-          !NAROU_KANA.test(source.slice(next, part.readingEnd)))) {
+          !(generic && explicit !== null && explicit+1<i) && !NAROU_KANA.test(source.slice(next, part.readingEnd)))) {
         // This is ordinary parenthetical prose, not a ruby candidate.
         // Resume inside it so an independently valid ruby is not swallowed.
         extendRun(null, i);
@@ -390,13 +458,22 @@ function parse(source, format, legacy = null) {
     // Do not allow the Aozora/JO iteration-mark class to leak into Narou.
     // Mixed Latin/Han form a single implicit candidate.
     const narouKind = c !== "々" && (kind === "han" || NAROU_LATIN.test(c)) ? "narou-base" : null;
-    extendRun(narou ? narouKind : alphabet ? "alphabet" : kind, i);
+    const genericKind = generic && (/[0-9０-９]/u.test(c) ||
+      (runKind === "generic-base" && AOZORA_WORD_PUNCTUATION.test(c) &&
+        /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}0-9０-９]$/u.test(source.slice(Math.max(0,i-2),i)) &&
+        next<source.length && AOZORA_ALPHABET.test(charAt(source,next)))) ? "generic-base" : alphabet ? "alphabet" : kind;
+    extendRun(narou ? narouKind : genericKind, i);
     if (legacy && LOOSE_BOUNDARY.test(c)) looseStart=next;
     i = next;
   }
   if (opening) note("unclosed-annotation-range", opening.start, source.length);
   emitText(source.length);
   return { source, format, segments, diagnostics };
+}
+
+// General-purpose union, independent of site-specific limits.
+export function parseRuby(source) {
+  return parse(source, "generic");
 }
 
 export function parseNarou(source) {

@@ -43,7 +43,7 @@ summary{cursor:pointer;padding:8px 0;font-weight:600}
 <p class="muted">手入力で現行ライブラリを確認できます。入力は送信・保存されません。本家の完全互換は未確認です。</p>
 <div class="controls">
 <label for="mode">入力形式</label>
-<select id="mode"><option value="narou">小説家になろう</option><option value="aozora">青空文庫</option><option value="legacy">旧JO互換（任意区切り）</option></select>
+<select id="mode"><option value="generic">汎用（無制限・混在記法）</option><option value="narou">小説家になろう</option><option value="aozora">青空文庫</option><option value="legacy">旧JO互換（任意区切り）</option></select>
 <label for="writing">表示</label>
 <select id="writing"><option value="horizontal">横書き</option><option value="vertical">縦書き</option></select>
 <label for="offset">ルビ距離補正 (px)</label>
@@ -81,6 +81,7 @@ summary{cursor:pointer;padding:8px 0;font-weight:600}
 "use strict";
 const el=id=>document.getElementById(id);
 const examples={
+ generic:"｜漢字《かんじ》と学校《がっこう》。\n[[rb:Rubyflam > ルビ振らん]]、｜世界（World）。",
  narou:"｜漢字《かんじ》と学校《がっこう》。\n｜青空《あおぞら》を見上げる。",
  aozora:"青空文庫《あおぞらぶんこ》［＃「青空文庫」の左に「aozora」のルビ］\n誤字［＃「字」に「ママ」の注記］",
  legacy:"｜漢字《かんじ》と学校《がっこう》。\nかな交じり《かなまじり》"
@@ -92,7 +93,7 @@ function update(){
  el("preview").classList.toggle("vertical",el("writing").value==="vertical");
  try{
   const api=globalThis.Rubyflam;
-  const result=mode==="narou"?api.parseNarou(source):mode==="aozora"?api.parseAozora(source):api.parseLegacyRuby(source,{open:el("open").value,close:el("close").value},{maxBaseLength:number("maxbase"),maxRubyLength:number("maxreading"),allowLooseImplicitBase:el("loose").checked});
+  const result=mode==="generic"?api.parseRuby(source):mode==="narou"?api.parseNarou(source):mode==="aozora"?api.parseAozora(source):api.parseLegacyRuby(source,{open:el("open").value,close:el("close").value},{maxBaseLength:number("maxbase"),maxRubyLength:number("maxreading"),allowLooseImplicitBase:el("loose").checked});
   const offset=el("offset").valueAsNumber;
   const rendered=api.renderHtml(result,{rubyOffsetPx:Number.isFinite(offset)?offset:0}),original=api.restoreOriginal(result);
   el("preview").innerHTML=rendered.html;

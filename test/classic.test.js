@@ -13,7 +13,7 @@ test("classic artifact is deterministic and matches the ESM exports",async()=>{
   const classic=context.Rubyflam;
   assert.deepEqual(Object.keys(classic).sort(),Object.keys(api).sort());
   for(const source of ["😀｜𠮷野《よしの》","漢字(かんじ)","青空文庫《あおぞらぶんこ》［＃「青空文庫」の左に「aozora」のルビ］"]){
-    for(const name of ["parseNarou","parseAozora"]){
+    for(const name of ["parseNarou","parseAozora","parseRuby"]){
       assert.equal(asJSON(classic[name](source)),asJSON(api[name](source)));
     }
   }
