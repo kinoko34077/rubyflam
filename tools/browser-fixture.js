@@ -55,8 +55,14 @@ run("signed offset geometry, same px on both sides and writing modes",()=>{
    const inner=target.querySelector("ruby ruby"),outer=inner.parentElement;
    const range=document.createRange();range.selectNode(inner.firstChild);
    const base=range.getBoundingClientRect();
-   const a=inner.querySelector(":scope > rt").getBoundingClientRect();
-   const b=outer.querySelector(":scope > rt").getBoundingClientRect();
+   // Measure actual reading text, not the native rt layout box.
+   function readingRect(rt){
+    const range=document.createRange();
+    range.selectNodeContents(rt.firstElementChild??rt);
+    return range.getBoundingClientRect();
+   }
+   const a=readingRect(inner.querySelector(":scope > rt"));
+   const b=readingRect(outer.querySelector(":scope > rt"));
    return {base:base.toJSON(),right:mode==="horizontal-tb"?base.top-a.top:a.left-base.left,
     left:mode==="horizontal-tb"?b.top-base.top:base.left-b.left};
   }

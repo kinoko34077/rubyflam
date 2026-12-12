@@ -82,7 +82,7 @@ test("HTML ruby offset preserves zero and supports signed finite values",()=>{
  assert.deepEqual(renderHtml(p,{rubyOffsetPx:0}),renderHtml(p));
  for(const n of [-3.5,5]){
   const out=renderHtml(p,{rubyOffsetPx:n});
-  assert.ok(out.html.includes('<rt style="position:relative;inset-block-end:'+n+'px">かんじ</rt>'));
+  assert.ok(out.html.includes('<rt><span style="position:relative;inset-block-end:'+n+'px">かんじ</span></rt>'));
   assert.equal(JSON.stringify(p),before);
  }
 });
@@ -92,6 +92,13 @@ test("HTML ruby offset moves opposite-side notes in their own outward direction"
  assert.ok(html.includes('inset-block-end:-2px'));
  assert.ok(html.includes('inset-block-start:-2px'));
  assert.ok(html.includes('data-rubyflam-kind="note"'));
+});
+test("offset wrapper still escapes the reading and preserves parse data",()=>{
+ const p=A("｜漢字《<img src=x onerror=evil()>》"),before=JSON.stringify(p);
+ const out=renderHtml(p,{rubyOffsetPx:4});
+ assert.ok(out.html.includes('<rt><span style="position:relative;inset-block-end:4px">&lt;img'));
+ assert.ok(!out.html.includes("<img"));
+ assert.equal(JSON.stringify(p),before);
 });
 test("Invalid offset does not inject styles or discard output",()=>{
  const p=N("漢字《かんじ》");

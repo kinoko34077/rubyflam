@@ -9,9 +9,23 @@
   assert(get("preview").querySelector("rt")?.textContent==="やまだ","入力反映");
   assert(get("offset").value==="-2","初期距離");
   const rt=()=>get("preview").querySelector("rt");
-  const distance=()=>rt().getBoundingClientRect().top-get("preview").querySelector("ruby").getBoundingClientRect().top;
-  input("offset","0");const normal=distance();
-  input("offset","-3.5");assert(Math.abs(distance()-normal-3.5)<0.1,"距離補正の反映");
+  function measure(writing){
+   const base=document.createRange(),reading=document.createRange();
+   base.selectNode(rt().parentElement.firstChild);
+   reading.selectNodeContents(rt().firstElementChild??rt());
+   const b=base.getBoundingClientRect(),r=reading.getBoundingClientRect();
+   return {base:b.toJSON(),distance:writing==="horizontal"?b.top-r.top:r.left-b.left};
+  }
+  for(const writing of ["horizontal","vertical"]){
+   input("writing",writing,"change");
+   input("offset","0");const normal=measure(writing);
+   for(const offset of [-10,10,-3.5,5]){
+    input("offset",String(offset));const moved=measure(writing);
+    assert(Math.abs(moved.distance-normal.distance-offset)<0.1,"距離補正の反映 "+writing+" "+offset);
+    assert(JSON.stringify(moved.base)===JSON.stringify(normal.base),"親文字位置不変 "+writing);
+   }
+  }
+  input("writing","horizontal","change");
   assert(get("source").value==="｜山田《やまだ》","距離調整で入力が変わらない");
   assert(get("aozora").value==="｜山田《やまだ》","変換");
   assert(get("original").textContent==="｜山田《やまだ》","原文");

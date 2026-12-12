@@ -143,10 +143,13 @@ export function renderHtml(result, options = {}) {
       // a normal reading, pin that inner reading to the normal side.
       const side=s.side==="left"?' style="ruby-position:under"':
         hasLeft?' style="ruby-position:over"':"";
-      const displacement=offset===0?"":' style="position:relative;'+
-        (s.side==="left"?"inset-block-start:":"inset-block-end:")+offset+'px"';
-      html="<ruby"+note+side+">"+html+"<rp>（</rp><rt"+displacement+">"+
-        escapeHtml(s.reading)+"</rt><rp>）</rp></ruby>";
+      // WebKit forces rt itself to position:static. Move its ordinary
+      // inline text wrapper instead, leaving native ruby layout intact.
+      const reading=escapeHtml(s.reading);
+      const displaced=offset===0?reading:'<span style="position:relative;'+
+        (s.side==="left"?"inset-block-start:":"inset-block-end:")+offset+'px">'+reading+"</span>";
+      html="<ruby"+note+side+">"+html+"<rp>（</rp><rt>"+
+        displaced+"</rt><rp>）</rp></ruby>";
     }
     chunks.push(html);
   }
