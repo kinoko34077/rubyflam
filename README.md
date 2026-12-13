@@ -2,10 +2,10 @@
 
 汎用の混在ルビ記法、小説家になろう形式と青空文庫形式のルビ表記を、単体で解析・正規化・変換・再出力することを目的とする共通ライブラリ。
 
-正式名は **Rubyflam**、日本語名は **ルビ振らん**、GitHubリポジトリ名は `rubyflam`。将来のパッケージ名は `rubyflam` を候補とする（公開・確保は未実施）。
+正式名は **Rubyflam**、日本語名は **ルビ振らん**、GitHubリポジトリ名は `rubyflam`。npmパッケージ名は `rubyflam`、初回配布版は `0.1.0`（仮受入）。公開状況は [#34](https://github.com/kinoko34077/rubyflam/issues/34) を参照。
 
 ## 現在の状態
-両形式の基本ルビ、青空文庫の特殊注記、原文復元、非破壊の記法変換、HTML fragment出力、旧JO/TAR互換入口を実装。Node・TypeScript・実Chromeの代表検証済み。本家未記載挙動・一部外字/複合注記の完全互換は [#1](https://github.com/kinoko34077/rubyflam/issues/1) で未受入。既存consumer移行は [#2](https://github.com/kinoko34077/rubyflam/issues/2) で対象別に進行し、npm公開は未実施。
+両形式の基本ルビ、青空文庫の特殊注記、原文復元、非破壊の記法変換、HTML fragment出力、旧JO/TAR互換入口を実装。Node・TypeScript・実Chromeの代表検証済み。本家未記載挙動・一部外字/複合注記の完全互換は [#1](https://github.com/kinoko34077/rubyflam/issues/1) で未受入。既存consumer移行は [#2](https://github.com/kinoko34077/rubyflam/issues/2) で対象別に進行。npm初回配布と本家完全互換の受入は独立。
 
 ```js
 import { parseNarou, parseAozora, restoreOriginal, convertNotation, renderHtml } from './src/index.js';
@@ -17,6 +17,22 @@ const result = parseNarou('｜漢字《かんじ》');
 ```
 
 Node 22以上で `npm test`。外部実行依存なし。`npm run build:classic` で同じ実装の同期classic scriptを生成可能。旧JO/TAR互換入口は [構文適合文書](docs/COMPATIBILITY.md) を参照。実装契約・確認済み範囲は [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) 。
+
+## npmからの利用
+
+初回公開後、次のように版を固定して利用できます（Node.js 22以上、実行時依存なし）。
+
+```sh
+npm install --save-exact rubyflam@0.1.0
+```
+
+```js
+import { parseRuby, renderHtml } from 'rubyflam';
+const result = parseRuby('｜漢字《かんじ》');
+console.log(renderHtml(result).html);
+```
+
+npm配布物はESM・型定義・仕様・ライセンスを含みます。同期classic生成物は従来どおりリポジトリの `npm run build:classic` から生成します。0.xは仮受入版であり、全サイト完全互換や安定APIを保証しません。
 
 ## 汎用入口
 `parseRuby(source, options?)` は既定で親文字・読み各60コードポイント（調査済みサイトの最大有限上限）とし、全半角縦線、角括弧・丸括弧・明示≪≫、青空文庫注記、pixiv rb、`#親文字__読み__#` を混在解析する。既存の `parseNarou`・`parseAozora`・旧JO互換は維持。普通の非仮名丸括弧は明示縦線がなければルビにしない。サイト固有の完全互換ではなく、汎用ルールの詳細は [構文適合文書](docs/COMPATIBILITY.md) 。
@@ -46,7 +62,7 @@ parseRuby(text, {profile:"narou", maxRubyLength:100});
 ## 境界
 - 本リポはルビ記法の解析・構造化・描画用データ変換を所有する。漢字の読み自動生成、辞書・語義解決、歴史的表記変換は対象外。
 - 2026-12-12本人指示により本家未記載挙動の直接観測を再開（#1）。旧互換APIの移行は独立受入済み（#2）。完全互換を宣言する条件は維持する。
-- MITライセンスで公開ソースを提供する。npm公開・リリースは別の決定。第三者由来の素材に適用される権利を上書きしない。
+- MITライセンスで公開ソースを提供する。npm初回配布は2026-12-13本人承認（#34）。以降のリリースは検証・承認境界に従う。第三者由来の素材に適用される権利を上書きしない。
 
 ## 創設と命名の履歴
 - [devflow #1046](https://github.com/kinoko34077/devflow/issues/1046) により `japanese-ruby-parser` という仮名で公開リポを作成。

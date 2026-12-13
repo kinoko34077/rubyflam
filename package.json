@@ -1,7 +1,7 @@
 {
   "name": "rubyflam",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "private": false,
   "type": "module",
   "exports": {
     ".": {
@@ -30,5 +30,18 @@
     "index.d.ts",
     "docs/COMPATIBILITY.md",
     "docs/SPECIFICATION.md"
-  ]
+  ],
+  "description": "Generic Japanese ruby notation parser, converter and HTML renderer.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kinoko34077/rubyflam.git"
+  },
+  "homepage": "https://github.com/kinoko34077/rubyflam#readme",
+  "bugs": {
+    "url": "https://github.com/kinoko34077/rubyflam/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
 }

@@ -41,7 +41,7 @@ Node package self-referenceと長い不正入力の復元もテストする。�
 根拠: JO `runtime/transform-shared.js` blob `24518621cb7816f8daee6bc67911a14bed74cac6`、TAR `tools/verify_runtime.js` blob `5a7737964cc94afb4a955bb62ae4e6923a9b4fcb` の `verifyRubySharedBehavior`、TAR content.js、JO transform-engine.js/orthography-resolver.jsの実呼出。URL/domain・enabled/hiddenの設定解決は利用側責務。旧Unicode破損を再現しない。未定義の不正構文・改行をまたぐ旧認識・既存consumer全体回帰は別途照合。
 
 ### 同期classic scriptの生成
-`npm run build:classic` で同一ESM正本から `dist/rubyflam.classic.js` を決定的生成する。ブラウザのclassic scriptは同期で `globalThis.Rubyflam`、CommonJSラッパーでは `module.exports` を提供。生成物はソースから再現し、別の手編集パーサは持たない。Node VMと実Chromeで公開API・代表動作の一致を確認する。既存repoへのsource-lockとファイル配置は#2で決定する。npm registryへの公開や権利決定は行っていない。
+`npm run build:classic` で同一ESM正本から `dist/rubyflam.classic.js` を決定的生成する。ブラウザのclassic scriptは同期で `globalThis.Rubyflam`、CommonJSラッパーでは `module.exports` を提供。生成物はソースから再現し、別の手編集パーサは持たない。Node VMと実Chromeで公開API・代表動作の一致を確認する。既存repoへのsource-lockとファイル配置は#2で決定する。classic生成とnpm registryへの公開は別判定。
 
 ### D2b-1 欧文・アクセント範囲
 - 青空文庫入力編4-1/5/6（https://www.aozora.gr.jp/aozora-manual/index-input.html ）に基づき、暗黙親文字候補の欧文をラテン・ギリシア・キリールへ拡張し、欧文文字間の記号を親文字範囲に含める。空白・語頭語末記号を無条件に連結せず、複数語をまとめる際は明示縦線を用いる。
@@ -58,7 +58,7 @@ Node package self-referenceと長い不正入力の復元もテストする。�
 固定JO blobとRubyflamの同一入力比較（40入力×6 profile/設定、normalizer 40×3）を実施。初期parse差分35/240、normalizer差分18/120。旧JOの結合濁点・旧文字範囲、明示ルビの改行跨ぎ、既存縦線の正規化保持をlegacyだけに修正。比較後parse差分12/240、normalizer差分6/120は絵文字/補助平面漢字の旧破損を正さない限り一致しない意図的変更。比較用旧実装を恒久依存・複製せず、差を生じた入力の代表回帰だけを保持する。公式modeの改行・文字数条件は変更しない。これは代表条件の直接比較であって全consumerや本家の未記載条件の完全互換を意味しない。
 
 ### MIT採用と配布境界（2026-12-09）
-所有者の明示指定によりRubyflamをMITとする。LICENSEが許諾文の正本。package metadataと生成classicの完全なライセンスバナーをこれに整合させる。JO由来コードの出典は従来の記録を保持し、JO/TAR全体や第三者の素材をMITに変更しない。TypeScriptは開発専用Apache-2.0、WASM等の実行依存はない。`npm run test:package` は隔離した一時ディレクトリでローカルnpm packと展開・利用側importを検証し、公開は行わない。npm publish禁止のprivate設定は維持。ライセンス選択は完了、技術的完全互換の判定とは分離する。
+所有者の明示指定によりRubyflamをMITとする。LICENSEが許諾文の正本。package metadataと生成classicの完全なライセンスバナーをこれに整合させる。JO由来コードの出典は従来の記録を保持し、JO/TAR全体や第三者の素材をMITに変更しない。TypeScriptは開発専用Apache-2.0、WASM等の実行依存はない。`npm run test:package` は隔離した一時ディレクトリでローカルnpm packと展開・利用側importを検証し、公開は行わない。2026-12-13本人承認で初回npm配布を許可し、packageを公開可能な設定へ移行（#34）。配布版0.1.0は仮受入であり、完全互換宣言ではない。ライセンス選択は完了、技術的完全互換の判定とは分離する。
 
 ### ルビ距離補正（#16）
 `renderHtml(result, {rubyOffsetPx?: number})` の描画専用任意指定。0・省略は旧HTMLと同一。有限の数値をCSS pxで標準位置に対して外向き正/内向き負に移動（小数可）。横書き horizontal-tb、縦書き vertical-rl の両側/注記で同一値。ネイティブruby/rtを維持し、非0の補正はrt内部の通常inline spanに論理方向insetを適用する（#28: WebKitでrt自体のrelativeが無効になる問題への共通修正）。0/省略はspanを生成せず従来HTMLのまま。親文字の位置や解析データを変更しない。字形のインク境界間の絶対距離ではなく、行間の予約も増やさないため、大きな値は他の行や親文字との重なり得る。vertical-lrやiOS Safari実機の座標は未検証。WebKitGTKとChromeで横/縦・両側の読み文字座標を確認する。非有限/非数値は0に縮退し `invalid-ruby-offset` 診断。入力値をCSS文字列として受理しない。確認ページの初期値は暫定-2px、API既定値は0。実行依存追加なし。
