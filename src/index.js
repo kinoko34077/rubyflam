@@ -190,6 +190,43 @@ const enumValues={implicitBase:["none","han","narou","han-ascii","aozora","mixed
   implicitReading:["any","kana"],parentheses:["none","kana","explicit-any","any"],
   escapeParentheses:["none","hide","preserve"],symbols:["any","narou","noveldays"]};
 const boolKeys=["angle","alternateAngle","pixiv","hash","annotations","fullwidthBar","halfwidthBar","escapeAngle"];
+// Resolve the profile's ordinary bracket pairs, then optional replacement
+// and additions. Tags and Aozora directives retain their own syntax.
+function resolveMarkers(rules,options){
+  function token(s){
+    if(typeof s!=="string"||!s.length||LINE_BREAK.test(s)) throw new TypeError("ruby marker must be a nonempty string without line breaks");
+    return s;
+  }
+  function list(value,key){
+    if(!Array.isArray(value)) throw new TypeError(key+" must be an array");
+    return value;
+  }
+  function pair(value){
+    if(!value||typeof value!=="object") throw new TypeError("invalid ruby marker pair");
+    if(value.explicitOnly!==undefined&&typeof value.explicitOnly!=="boolean") throw new TypeError("explicitOnly must be boolean");
+    return {open:token(value.open),close:token(value.close),kind:"custom",explicitOnly:value.explicitOnly===true};
+  }
+  const defaults=[];
+  if(rules.angle) defaults.push({open:"《",close:"》",kind:"angle"});
+  if(rules.alternateAngle) defaults.push({open:"≪",close:"≫",kind:"angle",explicitOnly:true});
+  if(rules.parentheses!=="none") defaults.push({open:"(",close:")",kind:"paren"},{open:"（",close:"）",kind:"paren"});
+  const pairs=options.markers===undefined?defaults:list(options.markers,"markers").map(pair);
+  if(options.additionalMarkers!==undefined) pairs.push(...list(options.additionalMarkers,"additionalMarkers").map(pair));
+  const bars=options.baseMarkers===undefined?
+    [rules.fullwidthBar?"｜":null,rules.halfwidthBar?"|":null].filter(Boolean):
+    list(options.baseMarkers,"baseMarkers").map(token);
+  if(options.additionalBaseMarkers!==undefined) bars.push(...list(options.additionalBaseMarkers,"additionalBaseMarkers").map(token));
+  const seen=new Set();
+  for(const marker of [...pairs.map(x=>x.open),...bars]){
+    if(seen.has(marker)) throw new RangeError("conflicting ruby marker: "+marker);
+    if((rules.pixiv&&marker==="[[rb:")||(rules.hash&&marker==="#")||
+       (rules.annotations&&["［＃","※［＃"].includes(marker))) throw new RangeError("reserved ruby marker: "+marker);
+    seen.add(marker);
+  }
+  pairs.sort((a,b)=>b.open.length-a.open.length);
+  bars.sort((a,b)=>b.length-a.length);
+  return {pairs,bars};
+}
 function resolveRules(name,options={}){
   if(!Object.hasOwn(RUBY_PROFILES,name)) throw new RangeError("unknown ruby profile: "+name);
   const rules={...RUBY_PROFILES[name]};
@@ -215,7 +252,7 @@ function resolveRules(name,options={}){
     if(typeof options[key]!=="boolean") throw new TypeError(key+" must be boolean");
     rules[key]=options[key];
   }
-  return rules;
+  return {...rules,...resolveMarkers(rules,options)};
 }
 const asciiAlnum=/^[A-Za-z0-9]+$/u;
 function configuredPairFits(base,reading,rules){
@@ -268,6 +305,7 @@ function parse(source, format, legacy = null, rules = legacy ? null : resolveRul
   let runKind = null;
   let looseStart = 0;
   let explicit = null;
+  let explicitEnd = null;
   let opening = null;
   let referenceFloor = 0;
   const emitText = end => {
@@ -278,6 +316,7 @@ function parse(source, format, legacy = null, rules = legacy ? null : resolveRul
     looseStart = end;
     runKind = null;
     explicit = null;
+    explicitEnd = null;
   };
   const note = (code, start, end) => diagnostics.push({code, span: span(start, end)});
   const emitMarked = (type, rawStart, end, baseStart, baseEnd, readingStart, readingEnd, side, notation) => {
@@ -431,30 +470,31 @@ function parse(source, format, legacy = null, rules = legacy ? null : resolveRul
       continue;
     }
     const customOpen = legacy && source.startsWith(legacy.markers.open, i);
-    if (!customOpen && ((c === "｜" && (legacy || rules.fullwidthBar)) || (c === "|" && (legacy || rules.halfwidthBar)))) {
+    let pair=rules?.pairs.find(p=>(!p.explicitOnly||explicit!==null)&&source.startsWith(p.open,i));
+    const bar=legacy ? (c==="｜"||c==="|"?c:null) : rules.bars.find(s=>source.startsWith(s,i));
+    if (!customOpen && bar && (!pair || bar.length>pair.open.length)) {
       explicit = i;
+      explicitEnd = i+bar.length;
       runKind = null;
-      runStart = next;
-      looseStart = next;
-      i = next;
+      runStart = explicitEnd;
+      looseStart = explicitEnd;
+      i = explicitEnd;
       continue;
     }
-    const paren = rules && rules.parentheses!=="none" && (c === "(" || c === "（");
-    const alternateAngle = rules?.alternateAngle && c === "≪" && explicit !== null;
-    const angle = rules?.angle && c === "《";
+    const paren = pair?.kind==="paren";
+    const angle = pair && !paren;
     const hideEscape = (paren && rules.escapeParentheses==="hide") ||
-      ((angle || alternateAngle) && rules.escapeAngle);
-    if (hideEscape && explicit === i-1) {
+      (angle && rules.escapeAngle);
+    if (hideEscape && explicitEnd === i) {
       // Escape only the opener, or the whole balanced expression if present.
       // Raw source remains reversible; the escape bar is not displayed.
-      const close = c === "《" ? "》" : c === "≪" ? "≫" : c === "(" ? ")" : "）";
-      const part=readDelimited(source,i,c,close,true);
-      const end=part.readingEnd !== null && !part.nested ? part.end : next;
+      const part=readDelimited(source,i,pair.open,pair.close,true);
+      const end=part.readingEnd !== null && !part.nested ? part.end : i+pair.open.length;
       emitText(explicit);
       segments.push({type:"text",span:span(explicit,end),raw:source.slice(explicit,end),display:source.slice(i,end)});
       cursor=end;i=end;reset(i);continue;
     }
-    if(rules && rules.angle && format!=="narou" && format!=="aozora" && source.startsWith("《《",i)){
+    if(pair?.open==="《" && pair.close==="》" && format!=="narou" && format!=="aozora" && source.startsWith("《《",i)){
       // Emphasis is not ruby. Preserve the syntax as literal text and do
       // not consume an adjacent independent ruby.
       let end=i+2;
@@ -463,15 +503,15 @@ function parse(source, format, legacy = null, rules = legacy ? null : resolveRul
       if(source.startsWith("》》",end)) end+=2;
       i=end;reset(i);continue;
     }
-    if (legacy ? customOpen : angle || alternateAngle || paren) {
-      const open = legacy ? legacy.markers.open : c;
-      const close = legacy ? legacy.markers.close : c === "《" ? "》" : c === "≪" ? "≫" : c === "(" ? ")" : "）";
+    if (legacy ? customOpen : pair) {
+      const open = legacy ? legacy.markers.open : pair.open;
+      const close = legacy ? legacy.markers.close : pair.close;
       const readingStart = i + open.length;
       // Parentheses outside a possible ruby are ordinary text. Do not eat a
       // separate ruby inside an unrelated parenthetical expression.
-      const suppressed = paren && rules.escapeParentheses==="preserve" && explicit === i - 1;
+      const suppressed = paren && rules.escapeParentheses==="preserve" && explicitEnd === i;
       const potential = !paren || suppressed ||
-        (explicit !== null && explicit + 1 < i) ||
+        (explicit !== null && explicitEnd < i) ||
         (runKind !== null && runStart < i && (rules?.implicitBase!=="mixed" || runKind==="generic-base"));
       if (!potential) {
         runKind = null;
@@ -482,7 +522,7 @@ function parse(source, format, legacy = null, rules = legacy ? null : resolveRul
       const part = readDelimited(source, i, open, close, aozora, !!legacy);
       const start = i;
       if (paren && !suppressed && (part.readingEnd === null || part.nested ||
-          rules.parentheses!=="any" && !(rules.parentheses==="explicit-any" && explicit !== null && explicit+1<i) && !NAROU_KANA.test(source.slice(next, part.readingEnd)))) {
+          rules.parentheses!=="any" && !(rules.parentheses==="explicit-any" && explicit !== null && explicitEnd<i) && !NAROU_KANA.test(source.slice(next, part.readingEnd)))) {
         // This is ordinary parenthetical prose, not a ruby candidate.
         // Resume inside it so an independently valid ruby is not swallowed.
         extendRun(null, i);
@@ -506,7 +546,7 @@ function parse(source, format, legacy = null, rules = legacy ? null : resolveRul
       const reading = source.slice(readingStart, part.readingEnd);
       // JO accepts a strict implicit range first, then its optional loose
       // range. An unusable explicit range can fall back to an implicit one.
-      if (legacy && hasBar && !pairFits(source.slice(explicit+1,start),reading)) {
+      if (legacy && hasBar && !pairFits(source.slice(explicitEnd,start),reading)) {
         // The old normalizer never inserts a second bar in an already
         // explicit candidate, even when the pair is too long.
         if(legacy.normalizeOnly){
@@ -516,7 +556,7 @@ function parse(source, format, legacy = null, rules = legacy ? null : resolveRul
         }
         hasBar=false;
       }
-      let baseStart = hasBar ? explicit + 1 : runStart;
+      let baseStart = hasBar ? explicitEnd : runStart;
       let implicitKindOK = legacy ? runKind === "han" : runKind !== null && rules.implicitBase!=="none";
       if (legacy && !hasBar && legacy.allowLooseImplicitBase === true &&
           (!implicitKindOK || !pairFits(source.slice(baseStart,start),reading))) {

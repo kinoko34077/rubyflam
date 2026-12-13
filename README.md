@@ -61,3 +61,6 @@ parseRuby(text, {profile:"narou", maxRubyLength:100});
 `npm run build:playground` で `dist/rubyflam-check.html` を生成し、ブラウザで開く。単一HTMLで通信・インストール不要（生成にはNode 22以上が必要）。手入力、汎用・サイト別・旧互換モード、親文字/読みの任意上限（0で無制限）、縦横書き、変換・警告・解析データを確認できる。入力は送信・保存しない。本家完全互換の証明ではない。GitHub Pages公開先: https://kinoko34077.github.io/rubyflam/ （公開の受入記録は #19）。
 
 ルビの位置は `renderHtml(result, {rubyOffsetPx: -2})` で補正できる。CSS px単位、0はブラウザ標準、負は親文字側、正は外側。横書きと縦書き（vertical-rl）・左右ルビで共通。確認ページの距離入力から試せる。
+
+### 任意記号・描画設定
+`parseRuby(text,{additionalMarkers:[{open:"[",close:"]"}],additionalBaseMarkers:["@"]})` は既存記法に追加。 `markers` と `baseMarkers` はそれぞれ通常括弧ペア・親文字開始記号のリストを置換（空配列で無効）。ペアに `explicitOnly:true` を設定可能。既存タグ・注記は独立した有効化設定。 `renderHtml(result,{rubyFontSizePercent:75,rubyOffsetPx:-2})` で親文字に対する読み文字サイズと距離を指定。省略時はネイティブ描画、確認ページのサイズ既定50%。

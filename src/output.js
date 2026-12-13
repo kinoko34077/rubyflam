@@ -126,6 +126,10 @@ export function renderHtml(result, options = {}) {
   if(requested!==undefined && !Number.isFinite(requested)) {
     diagnostics.push(diagnostic("invalid-ruby-offset",{start:0,end:result.source.length}));
   }
+  const size=options?.rubyFontSizePercent;
+  const validSize=typeof size==="number"&&Number.isFinite(size)&&size>=0;
+  if(size!==undefined&&!validSize) diagnostics.push(diagnostic("invalid-ruby-font-size",{start:0,end:result.source.length}));
+  const sizeStyle=validSize?' style="font-size:'+size+'%"':"";
   const chunks=[];
   for(const unit of displayUnits(result,diagnostics)) {
     if(unit.kind==="text") {
@@ -148,7 +152,7 @@ export function renderHtml(result, options = {}) {
       const reading=escapeHtml(s.reading);
       const displaced=offset===0?reading:'<span style="position:relative;'+
         (s.side==="left"?"inset-block-start:":"inset-block-end:")+offset+'px">'+reading+"</span>";
-      html="<ruby"+note+side+">"+html+"<rp>（</rp><rt>"+
+      html="<ruby"+note+side+">"+html+"<rp>（</rp><rt"+sizeStyle+">"+
         displaced+"</rt><rp>）</rp></ruby>";
     }
     chunks.push(html);

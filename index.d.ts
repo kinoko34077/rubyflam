@@ -22,7 +22,17 @@ export type RubyRules = {
   escapeParentheses: "none" | "hide" | "preserve";
   symbols: "any" | "narou" | "noveldays";
 };
-export type RubyOptions<F extends RubyProfile = RubyProfile> = Partial<RubyRules> & {profile?: F};
+export type RubyMarkerPair = {open:string; close:string; explicitOnly?:boolean};
+export type RubyOptions<F extends RubyProfile = RubyProfile> = Partial<RubyRules> & {
+  profile?: F;
+  /** Replace the profile's ordinary bracket pairs; [] disables them. */
+  markers?: readonly RubyMarkerPair[];
+  /** Add ordinary bracket pairs to the resolved list. */
+  additionalMarkers?: readonly RubyMarkerPair[];
+  /** Replace the profile's explicit parent-start markers. */
+  baseMarkers?: readonly string[];
+  additionalBaseMarkers?: readonly string[];
+};
 export const RUBY_PROFILES: Readonly<Record<RubyProfile,Readonly<RubyRules>>>;
 export type ParseResult<F extends ParseFormat = ParseFormat> = {
   source: string; format: F;
@@ -42,7 +52,7 @@ export type ConversionResult = {
 };
 export function convertNotation(result: ParseResult, target: "narou" | "aozora"): ConversionResult;
 /** Signed CSS-pixel displacement from native ruby placement. */
-export type RenderHtmlOptions = {rubyOffsetPx?: number};
+export type RenderHtmlOptions = {rubyOffsetPx?: number; rubyFontSizePercent?: number};
 export function renderHtml(result: ParseResult, options?: RenderHtmlOptions): {html: string; diagnostics: OutputDiagnostic[]};
 
 export type RubyMarkers = {open: string; close: string};
