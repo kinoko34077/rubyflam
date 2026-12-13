@@ -48,3 +48,8 @@ const wrong: ParseResult<"narou">=a;
 renderHtml(n,{rubyOffsetPx:-2.5});
 // @ts-expect-error offset is a numeric CSS-pixel value
 renderHtml(n,{rubyOffsetPx:"2px"});
+
+parseRuby("＠字[じ]",{additionalMarkers:[{open:"[",close:"]",explicitOnly:true}],additionalBaseMarkers:["＠"]});
+renderHtml(g,{rubyFontSizePercent:75,rubyOffsetPx:-2});
+// @ts-expect-error pair requires closing marker
+parseRuby("字",{markers:[{open:"["}]});

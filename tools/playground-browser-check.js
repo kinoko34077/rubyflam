@@ -39,6 +39,16 @@
   input("mode","generic","change");
   input("source","漢字｜《よみ》");
   assert(get("preview").textContent==="漢字《よみ》","抑制表示");
+  input("markerconfig",JSON.stringify({additionalMarkers:[{open:"[",close:"]"}],additionalBaseMarkers:["@@"]}));
+  input("source","@@かな[英語]・字《じ》");
+  assert([...get("preview").querySelectorAll("rt")].map(x=>x.textContent).join(",")==="英語,じ","区切り追加");
+  input("rubysize","75");
+  assert(Math.abs(parseFloat(getComputedStyle(rt()).fontSize)-18)<0.1,"ルビ文字サイズ");
+  input("rubysize","50");
+  input("markerconfig",JSON.stringify({markers:[{open:"{",close:"}"}],baseMarkers:["@"]}));
+  input("source","@かな{英語}・字《じ》");
+  assert(get("preview").querySelectorAll("rt").length===1&&rt().textContent==="英語","記号置換");
+  input("markerconfig","");
   input("mode","aozora","change");get("example").click();
   assert(get("preview").querySelectorAll("rt").length===3,"左右ルビ・注記");
   assert(get("narou-status").textContent.startsWith("変換不可"),"非互換表示");
