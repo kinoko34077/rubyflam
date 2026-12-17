@@ -23,11 +23,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm run test:browser
-      - name: Stage only the generated playground
-        run: |
-          mkdir -p dist-pages
-          cp dist/rubyflam-check.html dist-pages/index.html
-          sha256sum dist-pages/index.html
+      - name: Stage generated playground and its APP-ICON-1 assets
+        run: bash tools/stage-pages.sh
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: dist-pages
